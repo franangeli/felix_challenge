@@ -143,7 +143,6 @@ services:
   vector:
     image: timberio/vector:0.51.1-alpine
     profiles: ["obs"]
-    container_name: newstracker-vector
     command: ["--config", "/etc/vector/vector.yaml"]
     volumes:
       - ./infra/vector/vector.yaml:/etc/vector/vector.yaml:ro

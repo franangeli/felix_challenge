@@ -30,6 +30,8 @@ def _mask_processor(_logger, _name, event_dict):
 
 def configure_logging(service: str, level: str = "INFO", fmt: str = "json") -> None:
     logging.basicConfig(format="%(message)s", stream=sys.stdout, level=level)
+    for noisy in ("alembic", "httpx", "httpcore"):  # their INFO lines are plain text noise in JSON logs
+        logging.getLogger(noisy).setLevel(logging.WARNING)
     renderer = (
         structlog.processors.JSONRenderer() if fmt == "json" else structlog.dev.ConsoleRenderer(colors=False)
     )

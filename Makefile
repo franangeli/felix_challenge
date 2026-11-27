@@ -3,7 +3,7 @@ SHELL := /bin/bash
 COMPOSE := docker compose
 
 .DEFAULT_GOAL := help
-.PHONY: help setup up down logs ps test lint migrate config reset build check-env demo ingest pipeline
+.PHONY: help setup up down logs ps test lint migrate config reset build check-env demo ingest doctor
 
 help: ## Show available commands
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-10s\033[0m %s\n", $$1, $$2}'
@@ -41,6 +41,9 @@ demo: check-env ## Load the synthetic demo dataset (works without any API key)
 
 ingest: check-env ## Run one ingestion + transform + enrich now (outside the schedule)
 	@$(COMPOSE) run --rm cli sh -c "newstracker seed && newstracker ingest && newstracker transform && newstracker enrich"
+
+doctor: ## Check Docker, .env, services, database and data (LIVE=1 also tests API keys, 1 credit)
+	@bash scripts/doctor.sh
 
 test: check-env ## Run backend tests in Docker (against the compose Postgres)
 	@$(COMPOSE) --profile test run --rm --build backend-test

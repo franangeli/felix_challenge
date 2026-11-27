@@ -5,8 +5,6 @@ sources:
     type: docker_logs
     include_labels:
       - "com.docker.compose.project=newstracker"
-    exclude_containers:
-      - "newstracker-vector"
 
 transforms:
   shape:
@@ -15,6 +13,7 @@ transforms:
     source: |
       svc = .label."com.docker.compose.service"
       .service = if is_string(svc) { svc } else { "unknown" }
+      if .service == "vector" { abort }  # never ship our own logs (feedback loop)
       parsed, err = parse_json(.message)
       if err == null && is_object(parsed) {
         . = merge!(., parsed)

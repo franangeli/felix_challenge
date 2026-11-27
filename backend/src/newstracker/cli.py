@@ -123,6 +123,81 @@ def demo() -> None:
     )
 
 
+@app.command("doctor")
+def doctor(
+    live: bool = typer.Option(False, help="Also call NewsData (1 credit) and the LLM (paid call)"),
+) -> None:
+    """Check configuration, database, migrations, ontology, data layers and (optionally) API keys."""
+    settings = _bootstrap("doctor")
+    from sqlalchemy import text
+
+    from newstracker.db import get_engine
+
+    ok = True
+
+    def check(name: str, passed: bool, detail: str = "") -> None:
+        nonlocal ok
+        ok &= passed
+        typer.echo(f"  [{'ok' if passed else 'FAIL'}] {name}{': ' + detail if detail else ''}")
+
+    typer.echo("Configuration")
+    check(
+        ".env valid",
+        True,
+        f"interval {settings.poll_interval_minutes} min, budget {settings.daily_budget}/day",
+    )
+    check("NewsData key", True, "configured" if settings.newsdata_api_key else "not set -> demo mode only")
+    check("LLM", True, f"{settings.llm_provider} / {settings.resolved_llm_model}")
+
+    typer.echo("Database")
+    try:
+        with get_engine().connect() as conn:
+            version = conn.execute(text("SELECT version_num FROM public.alembic_version")).scalar()
+            companies = conn.execute(text("SELECT count(*) FROM ontology.company")).scalar()
+            counts = conn.execute(
+                text(
+                    "SELECT (SELECT count(*) FROM bronze.article_raw), (SELECT count(*) FROM silver.article), "
+                    "(SELECT count(*) FROM gold.article_fact)"
+                )
+            ).one()
+        check("connection", True)
+        check("migrations", version is not None, f"revision {version}")
+        check("ontology seeded", companies == 11, f"{companies} companies")
+        check(
+            "data",
+            True,
+            f"bronze {counts[0]}, silver {counts[1]}, gold {counts[2]}"
+            + ("" if counts[2] else " -> run `make demo`"),
+        )
+    except Exception as exc:
+        check("connection", False, f"{type(exc).__name__}: {str(exc)[:120]}")
+
+    if live:
+        typer.echo("Live checks")
+        if settings.newsdata_api_key:
+            from newstracker.ingest.client import NewsDataClient, NewsDataError
+
+            try:
+                with NewsDataClient(
+                    settings.newsdata_api_key.get_secret_value(), settings.newsdata_base_url
+                ) as c:
+                    page = c.latest("Nvidia")
+                check("NewsData key", True, f"{len(page.results)} results, remaining {page.api_remaining}")
+            except NewsDataError as exc:
+                check("NewsData key", False, f"{exc.status} {exc.code}")
+        if settings.llm_provider != "none":
+            from newstracker.agent.providers import build_chat_model
+
+            try:
+                build_chat_model(settings).invoke("Reply with OK.")
+                check("LLM key", True)
+            except Exception as exc:
+                check("LLM key", False, f"{type(exc).__name__}: {str(exc)[:120]}")
+    typer.echo("All good." if ok else "Some checks failed: see above.")
+    if not ok:
+        raise typer.Exit(code=1)
+
+
 @app.command("config")
 def show_config() -> None:
     """Validate .env and print the effective (non-secret) configuration."""
