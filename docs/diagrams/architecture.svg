@@ -1,0 +1,116 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 2400 1640" width="2400" height="1640" role="img" aria-labelledby="t d" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif">
+  <title id="t">Arquitectura: frontend, serving, datos, pipeline y observabilidad</title>
+  <desc id="d">Next.js llama a FastAPI. FastAPI ejecuta un agente LangGraph que consulta la capa gold de Postgres con SQL y pgvector y llama a un LLM (OpenAI, Claude o Gemini). Airflow ingesta NewsData.io cada 15 minutos de forma incremental con un optimizador de créditos, transforma a silver y enriquece a gold. Los logs de todos los servicios van a Loki y Grafana.</desc>
+
+  <defs>
+    <marker id="ah-dark" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto-start-reverse" markerUnits="strokeWidth"><path class="m-dark" d="M 0,0 10,5 0,10 Z"/></marker>
+    <marker id="ah-violet" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path class="m-violet" d="M 0,0 10,5 0,10 Z"/></marker>
+    <marker id="ah-gray" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path class="m-gray" d="M 0,0 10,5 0,10 Z"/></marker>
+    <style>
+    .zone{fill:none;stroke:#CFC5F5;stroke-width:3;stroke-dasharray:14 11}
+    .zone-label{fill:#6D4AEF;font-size:30px;font-weight:700;letter-spacing:2px}
+    .card{fill:#FFFFFF;stroke:#DCD5F7;stroke-width:3}
+    .card-hi{fill:#F3EFFF;stroke:#5B37D9;stroke-width:4}
+    .card-soft{fill:#F3EFFF;stroke:#DCD5F7;stroke-width:3}
+    .pill{fill:#F5F2FF;stroke:#DCD5F7;stroke-width:3}
+    .title{fill:#17171C;font-size:38px;font-weight:700;text-anchor:middle}
+    .title-v{fill:#5B37D9;font-size:38px;font-weight:700;text-anchor:middle}
+    .sub{fill:#3C3C46;font-size:29px;text-anchor:middle}
+    .note{fill:#17171C;font-size:33px}
+    .note-mute{fill:#8A8A96;font-size:31px}
+    .edge{stroke:#17171C;stroke-width:9;fill:none;marker-end:url(#ah-dark)}
+    .edge-dash{stroke:#9B9BA6;stroke-width:6;fill:none;stroke-dasharray:16 14;marker-end:url(#ah-gray)}
+    .edge-v{stroke:#6D4AEF;stroke-width:6;fill:none;stroke-dasharray:16 14;marker-end:url(#ah-violet)}
+    .lbl-gray{fill:#7A7A86;font-size:28px;font-weight:700;text-anchor:middle}
+    .lbl-dark{fill:#3C3C46;font-size:28px;font-weight:700;text-anchor:middle}
+    .lbl-v{fill:#5B37D9;font-size:28px;font-weight:700}
+    .caption{fill:#5B37D9;font-size:32px;font-weight:700;text-anchor:middle}
+    .m-dark{fill:#17171C}.m-violet{fill:#6D4AEF}.m-gray{fill:#9B9BA6}
+    @media (prefers-color-scheme: dark){
+      .zone{stroke:#6B6180}
+      .zone-label{fill:#A98CFF}
+      .card{fill:#1F1B28;stroke:#6B6180}
+      .card-hi{fill:#2B2635;stroke:#A98CFF}
+      .card-soft{fill:#2B2635;stroke:#6B6180}
+      .pill{fill:#1F1B28;stroke:#6B6180}
+      .title{fill:#DCD7E6}.title-v{fill:#A98CFF}.sub{fill:#A8A2B6}
+      .note{fill:#DCD7E6}.note-mute{fill:#8C8598}
+      .edge{stroke:#DCD7E6}.edge-dash{stroke:#8C8598}.edge-v{stroke:#A98CFF}
+      .lbl-gray{fill:#8C8598}.lbl-dark{fill:#A8A2B6}.lbl-v{fill:#A98CFF}.caption{fill:#A98CFF}
+      .m-dark{fill:#DCD7E6}.m-violet{fill:#A98CFF}.m-gray{fill:#8C8598}
+    }
+    </style>
+  </defs>
+  <rect class="zone" x="100" y="50" rx="16" width="2200" height="250"/>
+  <text class="zone-label" x="134" y="101">1 · FRONTEND</text>
+  <rect class="card-soft" x="170" y="115" rx="14" width="360" height="150"/>
+  <text class="title" x="350" y="195">Usuario</text>
+  <text class="sub" x="350" y="241">evaluador / tú</text>
+  <rect class="card" x="640" y="115" rx="14" width="360" height="150"/>
+  <text class="title" x="820" y="195">Next.js</text>
+  <text class="sub" x="820" y="241">shadcn · streaming</text>
+  <path class="edge" d="M 536,190 H 630"/>
+  <text class="note" x="1100" y="175">Resumen, tono y fuentes · timeline</text>
+  <text class="note-mute" x="1100" y="222">Estado de la ingesta y créditos usados</text>
+  <path class="edge" d="M 820,272 V 432"/>
+  <text class="lbl-dark" x="840" y="326" style="text-anchor:start">REST + SSE</text>
+  <rect class="zone" x="100" y="340" rx="16" width="2200" height="300"/>
+  <text class="zone-label" x="134" y="391">2 · SERVING — FASTAPI + LANGGRAPH</text>
+  <rect class="card-hi" x="640" y="440" rx="14" width="360" height="150"/>
+  <text class="title-v" x="820" y="520">API</text>
+  <text class="sub" x="820" y="566">FastAPI · pydantic</text>
+  <rect class="card" x="1120" y="440" rx="14" width="640" height="150"/>
+  <text class="title" x="1440" y="520">Agente LangGraph</text>
+  <text class="sub" x="1440" y="566">router → recuperar → resumir → citas</text>
+  <rect class="card-soft" x="1850" y="440" rx="14" width="420" height="150"/>
+  <text class="title" x="2060" y="520">LLM provider</text>
+  <text class="sub" x="2060" y="566">OpenAI · Claude · Gemini</text>
+  <path class="edge" d="M 1006,515 H 1114"/>
+  <path class="edge-dash" d="M 1766,515 H 1844"/>
+  <path class="edge" d="M 1440,596 V 690 H 1960 V 772"/>
+  <text class="lbl-dark" x="1700" y="676">SQL + pgvector</text>
+  <rect class="zone" x="100" y="720" rx="16" width="2200" height="260"/>
+  <text class="zone-label" x="134" y="771">3 · DATOS — POSTGRES + PGVECTOR</text>
+  <rect class="card" x="140" y="790" rx="14" width="440" height="140"/>
+  <text class="title" x="360" y="862">ontology · ops</text>
+  <text class="sub" x="360" y="916">alias · ledger</text>
+  <rect class="card" x="640" y="790" rx="14" width="360" height="140"/>
+  <text class="title" x="820" y="862">bronze</text>
+  <text class="sub" x="820" y="916">JSON crudo</text>
+  <rect class="card" x="1220" y="790" rx="14" width="360" height="140"/>
+  <text class="title" x="1400" y="862">silver</text>
+  <text class="sub" x="1400" y="916">sin duplicados</text>
+  <rect class="card-hi" x="1780" y="790" rx="14" width="360" height="140"/>
+  <text class="title-v" x="1960" y="862">gold</text>
+  <text class="sub" x="1960" y="916">listo para el LLM</text>
+  <rect class="zone" x="100" y="1040" rx="16" width="2200" height="290"/>
+  <text class="zone-label" x="134" y="1091">4 · PIPELINE — AIRFLOW</text>
+  <rect class="card-soft" x="140" y="1130" rx="14" width="400" height="150"/>
+  <text class="title" x="340" y="1210">NewsData.io</text>
+  <text class="sub" x="340" y="1256">plan free · 200/día</text>
+  <rect class="card-hi" x="600" y="1130" rx="14" width="440" height="150"/>
+  <text class="title-v" x="820" y="1210">ingest</text>
+  <text class="sub" x="820" y="1256">incremental · créditos</text>
+  <rect class="card" x="1200" y="1130" rx="14" width="400" height="150"/>
+  <text class="title" x="1400" y="1210">transform</text>
+  <text class="sub" x="1400" y="1256">dedup · entidades</text>
+  <rect class="card" x="1740" y="1130" rx="14" width="440" height="150"/>
+  <text class="title" x="1960" y="1210">enrich</text>
+  <text class="sub" x="1960" y="1256">tono · temas · vectores</text>
+  <path class="edge-dash" d="M 540,1205 H 594"/>
+  <text class="lbl-gray" x="567" y="1312">cada 15 min</text>
+  <path class="edge" d="M 1046,1205 H 1194"/>
+  <path class="edge" d="M 1606,1205 H 1734"/>
+  <text class="lbl-gray" x="1100" y="1178">asset</text>
+  <text class="lbl-gray" x="1645" y="1178">asset</text>
+  <path class="edge" d="M 820,1124 V 942"/>
+  <text class="lbl-dark" x="840" y="1010" style="text-anchor:start">upsert</text>
+  <path class="edge" d="M 1400,1124 V 942"/>
+  <path class="edge" d="M 1960,1124 V 942"/>
+  <path class="edge-v" d="M 700,1124 V 1020 H 360 V 942"/>
+  <text class="lbl-v" x="384" y="1009">optimizador lee el ledger</text>
+  <rect class="zone" x="100" y="1390" rx="16" width="2200" height="200"/>
+  <text class="zone-label" x="134" y="1441">5 · OBSERVABILIDAD</text>
+  <text class="note" x="134" y="1500">Logs JSON de todos los servicios → Loki → Grafana</text>
+  <text class="note-mute" x="134" y="1548">Trazas, tokens y costo del LLM · métricas de créditos y corridas · UI de Airflow</text>
+</svg>
