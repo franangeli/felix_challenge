@@ -12,6 +12,10 @@ COPY pyproject.toml uv.lock README.md ./
 RUN --mount=type=cache,target=/root/.cache/uv uv sync --frozen --no-dev --no-install-project
 COPY src ./src
 RUN --mount=type=cache,target=/root/.cache/uv uv sync --frozen --no-dev
+# Bake the local embedding model into the image (ADR 0006): no download at runtime.
+ENV FASTEMBED_CACHE_PATH=/opt/models
+RUN python -c "from fastembed import TextEmbedding; TextEmbedding('BAAI/bge-small-en-v1.5', cache_dir='/opt/models')" \
+    && chmod -R a+rX /opt/models
 
 FROM base AS test
 RUN --mount=type=cache,target=/root/.cache/uv uv sync --frozen
