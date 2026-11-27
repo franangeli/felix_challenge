@@ -1,0 +1,15 @@
+# Spec: <title>
+
+- Intent: intent/<slug>.md
+- Status: draft | accepted
+
+## Requirements
+(numbered, testable)
+
+## Design
+(components, data, interfaces, key decisions and what was not chosen)
+
+## Concerns
+(contradicting policies, risks, open points)
+
+## Acceptance criteria

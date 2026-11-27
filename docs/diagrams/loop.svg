@@ -1,0 +1,110 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 2400 1330" width="2400" height="1330" role="img" aria-labelledby="t d" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif">
+  <title id="t">Loop de trabajo: definición, agent loop, entrega y revisión</title>
+  <desc id="d">Tres etapas: definición humana (grill-me, intent y spec, tickets), agent loop con implement y verify hasta verde, entrega (PR, CI, review, merge, ship). CI que falla vuelve al loop; lo aprendido alimenta el próximo grill-me.</desc>
+
+  <defs>
+    <marker id="ah-dark" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto-start-reverse" markerUnits="strokeWidth"><path class="m-dark" d="M 0,0 10,5 0,10 Z"/></marker>
+    <marker id="ah-violet" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path class="m-violet" d="M 0,0 10,5 0,10 Z"/></marker>
+    <marker id="ah-gray" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path class="m-gray" d="M 0,0 10,5 0,10 Z"/></marker>
+    <style>
+    .zone{fill:none;stroke:#CFC5F5;stroke-width:3;stroke-dasharray:14 11}
+    .zone-label{fill:#6D4AEF;font-size:30px;font-weight:700;letter-spacing:2px}
+    .card{fill:#FFFFFF;stroke:#DCD5F7;stroke-width:3}
+    .card-hi{fill:#F3EFFF;stroke:#5B37D9;stroke-width:4}
+    .card-soft{fill:#F3EFFF;stroke:#DCD5F7;stroke-width:3}
+    .pill{fill:#F5F2FF;stroke:#DCD5F7;stroke-width:3}
+    .title{fill:#17171C;font-size:38px;font-weight:700;text-anchor:middle}
+    .title-v{fill:#5B37D9;font-size:38px;font-weight:700;text-anchor:middle}
+    .sub{fill:#3C3C46;font-size:29px;text-anchor:middle}
+    .note{fill:#17171C;font-size:33px}
+    .note-mute{fill:#8A8A96;font-size:31px}
+    .edge{stroke:#17171C;stroke-width:9;fill:none;marker-end:url(#ah-dark)}
+    .edge-dash{stroke:#9B9BA6;stroke-width:6;fill:none;stroke-dasharray:16 14;marker-end:url(#ah-gray)}
+    .edge-v{stroke:#6D4AEF;stroke-width:6;fill:none;stroke-dasharray:16 14;marker-end:url(#ah-violet)}
+    .lbl-gray{fill:#7A7A86;font-size:28px;font-weight:700;text-anchor:middle}
+    .lbl-dark{fill:#3C3C46;font-size:28px;font-weight:700;text-anchor:middle}
+    .lbl-v{fill:#5B37D9;font-size:28px;font-weight:700}
+    .caption{fill:#5B37D9;font-size:32px;font-weight:700;text-anchor:middle}
+    .m-dark{fill:#17171C}.m-violet{fill:#6D4AEF}.m-gray{fill:#9B9BA6}
+    @media (prefers-color-scheme: dark){
+      .zone{stroke:#6B6180}
+      .zone-label{fill:#A98CFF}
+      .card{fill:#1F1B28;stroke:#6B6180}
+      .card-hi{fill:#2B2635;stroke:#A98CFF}
+      .card-soft{fill:#2B2635;stroke:#6B6180}
+      .pill{fill:#1F1B28;stroke:#6B6180}
+      .title{fill:#DCD7E6}.title-v{fill:#A98CFF}.sub{fill:#A8A2B6}
+      .note{fill:#DCD7E6}.note-mute{fill:#8C8598}
+      .edge{stroke:#DCD7E6}.edge-dash{stroke:#8C8598}.edge-v{stroke:#A98CFF}
+      .lbl-gray{fill:#8C8598}.lbl-dark{fill:#A8A2B6}.lbl-v{fill:#A98CFF}.caption{fill:#A98CFF}
+      .m-dark{fill:#DCD7E6}.m-violet{fill:#A98CFF}.m-gray{fill:#8C8598}
+    }
+    </style>
+  </defs>
+  <rect class="zone" x="100" y="50" rx="16" width="2200" height="290"/>
+  <text class="zone-label" x="134" y="101">1 · DEFINICIÓN — HUMANO</text>
+  <rect class="card-hi" x="170" y="130" rx="14" width="360" height="170"/>
+  <text class="title-v" x="350" y="210">/grill-me</text>
+  <text class="sub" x="350" y="256">entrevista dirigida</text>
+  <path class="edge" d="M 556,215 H 606"/>
+  <rect class="card" x="640" y="130" rx="14" width="360" height="170"/>
+  <text class="title" x="820" y="210">intent + spec</text>
+  <text class="sub" x="820" y="256">intención escrita</text>
+  <path class="edge" d="M 1026,215 H 1076"/>
+  <rect class="card" x="1110" y="130" rx="14" width="360" height="170"/>
+  <text class="title" x="1290" y="210">tickets</text>
+  <text class="sub" x="1290" y="256">slices verticales</text>
+  <text class="note" x="1560" y="190">Lo único que el sistema no</text>
+  <text class="note" x="1560" y="234">puede inventar por nosotros.</text>
+  <text class="note-mute" x="1560" y="286">CONTEXT.md · ADRs · lenguaje común</text>
+  <path class="edge" d="M 1290,346 V 404"/>
+  <rect class="zone" x="100" y="415" rx="16" width="2200" height="430"/>
+  <text class="zone-label" x="134" y="466">2 · AGENT LOOP — SIN HUMANO</text>
+  <rect class="pill" x="150" y="505" rx="36" width="420" height="80"/>
+  <text class="title-v" style="font-size:29px" x="360" y="541">guardrails</text>
+  <text class="sub" style="font-size:25px" x="360" y="571">hooks · lint · tests</text>
+  <rect class="pill" x="150" y="610" rx="36" width="420" height="80"/>
+  <text class="title-v" style="font-size:29px" x="360" y="646">skills</text>
+  <text class="sub" style="font-size:25px" x="360" y="676">cómo hacer, no qué hacer</text>
+  <rect class="pill" x="1820" y="505" rx="36" width="420" height="80"/>
+  <text class="title-v" style="font-size:29px" x="2030" y="541">worktree</text>
+  <text class="sub" style="font-size:25px" x="2030" y="571">aislado por tarea</text>
+  <rect class="pill" x="1820" y="610" rx="36" width="420" height="80"/>
+  <text class="title-v" style="font-size:29px" x="2030" y="646">subagents</text>
+  <text class="sub" style="font-size:25px" x="2030" y="676">verifier · reviewers</text>
+  <rect class="card" x="700" y="565" rx="14" width="360" height="170"/>
+  <text class="title" x="880" y="645">implement</text>
+  <text class="sub" x="880" y="691">escribe el código</text>
+  <rect class="card" x="1180" y="565" rx="14" width="360" height="170"/>
+  <text class="title" x="1360" y="645">verify</text>
+  <text class="sub" x="1360" y="691">corre los gates</text>
+  <path class="edge" d="M 1066,640 H 1154"/>
+  <path class="edge-dash" d="M 1300,744 C 1300,800 940,800 940,744"/>
+  <text class="lbl-gray" x="1120" y="828">reintenta hasta verde</text>
+  <path class="edge" d="M 1700,851 V 904"/>
+  <rect class="zone" x="100" y="910" rx="16" width="2200" height="240"/>
+  <text class="zone-label" x="134" y="961">3 · ENTREGA Y REVISIÓN</text>
+  <rect class="card" x="180" y="985" rx="14" width="320" height="140"/>
+  <text class="title" x="340" y="1055">PR</text>
+  <text class="sub" x="340" y="1097">desde el worktree</text>
+  <rect class="card" x="610" y="985" rx="14" width="320" height="140"/>
+  <text class="title" x="770" y="1055">CI</text>
+  <text class="sub" x="770" y="1097">verifica el PR</text>
+  <rect class="card-hi" x="1040" y="985" rx="14" width="320" height="140"/>
+  <text class="title-v" x="1200" y="1055">review</text>
+  <text class="sub" x="1200" y="1097">lo lee una persona</text>
+  <rect class="card" x="1470" y="985" rx="14" width="320" height="140"/>
+  <text class="title" x="1630" y="1055">merge</text>
+  <text class="sub" x="1630" y="1097">a main</text>
+  <rect class="card-soft" x="1900" y="985" rx="14" width="320" height="140"/>
+  <text class="title" x="2060" y="1055">ship</text>
+  <text class="sub" x="2060" y="1097">entrega</text>
+  <path class="edge" d="M 526,1055 H 584"/>
+  <path class="edge" d="M 956,1055 H 1014"/>
+  <path class="edge" d="M 1386,1055 H 1444"/>
+  <path class="edge" d="M 1816,1055 H 1874"/>
+  <path class="edge-v" d="M 770,983 V 744"/>
+  <text class="lbl-v" x="792" y="884">CI falla</text>
+  <path class="edge-v" d="M 2060,1132 V 1238 H 60 V 215 H 148"/>
+  <text class="caption" x="1200" y="1290">lo que enseña el despliegue alimenta el próximo /grill-me</text>
+</svg>
