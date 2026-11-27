@@ -1,0 +1,86 @@
+"""Summaries: LLM with structured output, or an extractive fallback that needs no key.
+
+Tone is always computed from the per-article tones stored in gold (deterministic, comparable
+across providers); the LLM only explains it.
+"""
+
+from __future__ import annotations
+
+from collections import Counter, defaultdict
+from importlib import resources
+
+from newstracker.agent.schemas import Article, Bullet, Digest, ToneSummary
+from newstracker.ontology.model import Ontology
+
+PROMPT_VERSION = "summarize_v1"
+MIXED_SHARE = 0.3
+
+
+def aggregate_tone(articles: list[Article]) -> ToneSummary | None:
+    if not articles:
+        return None
+    counts = Counter(a.tone_label for a in articles)
+    score = round(sum(a.tone_score for a in articles) / len(articles), 3)
+    pos, neg = counts.get("positive", 0), counts.get("negative", 0)
+    n = len(articles)
+    if pos / n >= MIXED_SHARE and neg / n >= MIXED_SHARE:
+        label = "mixed"
+    elif score >= 0.05:
+        label = "positive"
+    elif score <= -0.05:
+        label = "negative"
+    else:
+        label = "neutral"
+    return ToneSummary(label=label, score=score, positive=pos, neutral=counts.get("neutral", 0), negative=neg)
+
+
+def _fmt_article(a: Article) -> str:
+    date = a.pub_date.strftime("%Y-%m-%d") if a.pub_date else "unknown date"
+    desc = f" — {a.description}" if a.description else ""
+    return (
+        f"[{a.ref}] ({date}, {a.source_name or 'unknown source'}, company: {a.company}, "
+        f"tone: {a.tone_label}, topics: {', '.join(a.topics)}) {a.title}{desc}"
+    )
+
+
+def build_prompt(
+    question: str, focus: str, articles: list[Article], onto: Ontology, feedback: str = ""
+) -> str:
+    template = (resources.files("newstracker.agent") / "prompts" / f"{PROMPT_VERSION}.md").read_text("utf-8")
+    topics = ", ".join([t.slug for t in onto.topics] + ["other"])
+    fb = f"\nYour previous answer had problems, fix them: {feedback}\n" if feedback else ""
+    return template.format(
+        topics=topics,
+        feedback=fb,
+        question=question,
+        focus=focus,
+        articles="\n".join(_fmt_article(a) for a in articles),
+    )
+
+
+def extractive_digest(articles: list[Article], onto: Ontology, max_bullets: int = 8) -> Digest:
+    """Keyless summary: the most recent headlines per topic, each citing its article."""
+    names = {t.slug: t.name for t in onto.topics}
+    by_topic: dict[str, list[Article]] = defaultdict(list)
+    for a in articles:
+        by_topic[a.topics[0] if a.topics else "other"].append(a)
+    ranked = sorted(by_topic.items(), key=lambda kv: -len(kv[1]))
+    bullets: list[Bullet] = []
+    while len(bullets) < max_bullets and any(items for _, items in ranked):
+        for topic, items in ranked:
+            if items and len(bullets) < max_bullets:
+                a = items.pop(0)
+                bullets.append(Bullet(topic=topic, text=a.title or "(untitled)", citations=[a.ref]))
+    tone = aggregate_tone(articles)
+    companies = sorted({a.company for a in articles})
+    top_topics = [names.get(t, t) for t, _ in Counter(t for a in articles for t in a.topics).most_common(3)]
+    overview = (
+        f"{len(articles)} recent article(s) about {', '.join(companies)}. "
+        f"Main themes: {', '.join(top_topics)}. Overall tone: {tone.label if tone else 'n/a'}."
+    )
+    rationale = (
+        f"{tone.positive} positive, {tone.neutral} neutral and {tone.negative} negative article(s)."
+        if tone
+        else "No articles."
+    )
+    return Digest(overview=overview, bullets=bullets, tone_rationale=rationale)

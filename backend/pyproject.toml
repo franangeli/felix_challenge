@@ -17,6 +17,13 @@ dependencies = [
     "tenacity>=9.2.1",
     "vadersentiment>=3.3.2",
     "fastembed>=0.9.1",
+    "fastapi>=0.165.0",
+    "uvicorn[standard]>=0.54.0",
+    "langgraph>=1.2.24",
+    "langchain-core>=1.8.5",
+    "langchain-openai>=1.8.5",
+    "langchain-anthropic>=1.7.13",
+    "langchain-google-genai>=3.2.0",
 ]
 
 [project.scripts]
@@ -24,6 +31,7 @@ newstracker = "newstracker.cli:app"
 
 [dependency-groups]
 dev = [
+    "httpx>=0.29.0",
     "pytest>=8.3",
     "respx>=0.23.1",
     "ruff>=0.8",

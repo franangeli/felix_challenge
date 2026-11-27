@@ -1,0 +1,58 @@
+"""Pluggable chat model (ADR 0006): OpenAI, Anthropic or Gemini selected by config."""
+
+from __future__ import annotations
+
+import time
+from collections.abc import Callable
+from dataclasses import dataclass
+
+from newstracker.agent.schemas import Digest
+from newstracker.config import Settings
+
+
+@dataclass
+class LLMResult:
+    digest: Digest
+    input_tokens: int | None
+    output_tokens: int | None
+    latency_ms: int
+
+
+SummarizeFn = Callable[[str], LLMResult]
+
+
+def build_chat_model(settings: Settings):
+    provider, model, key = settings.llm_provider, settings.resolved_llm_model, settings.llm_api_key
+    if provider == "openai":
+        from langchain_openai import ChatOpenAI
+
+        return ChatOpenAI(model=model, api_key=key, temperature=0, timeout=60, max_retries=2)
+    if provider == "anthropic":
+        from langchain_anthropic import ChatAnthropic
+
+        return ChatAnthropic(
+            model=model, api_key=key, temperature=0, timeout=60, max_retries=2, max_tokens=2048
+        )
+    if provider == "google":
+        from langchain_google_genai import ChatGoogleGenerativeAI
+
+        return ChatGoogleGenerativeAI(model=model, google_api_key=key, temperature=0, max_retries=2)
+    raise ValueError(f"no chat model for provider {provider!r}")
+
+
+def structured_summarizer(settings: Settings) -> SummarizeFn | None:
+    """Returns a prompt -> Digest function, or None for the extractive (keyless) mode."""
+    if settings.llm_provider == "none":
+        return None
+    runnable = build_chat_model(settings).with_structured_output(Digest, include_raw=True)
+
+    def summarize(prompt: str) -> LLMResult:
+        start = time.perf_counter()
+        out = runnable.invoke(prompt)
+        latency = int((time.perf_counter() - start) * 1000)
+        if out.get("parsing_error") or out.get("parsed") is None:
+            raise ValueError(f"LLM returned unparseable output: {out.get('parsing_error')}")
+        usage = getattr(out.get("raw"), "usage_metadata", None) or {}
+        return LLMResult(out["parsed"], usage.get("input_tokens"), usage.get("output_tokens"), latency)
+
+    return summarize

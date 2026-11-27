@@ -1,0 +1,76 @@
+"""Retrieval over gold: SQL for company digests, pgvector + ontology filters for free questions."""
+
+from __future__ import annotations
+
+from typing import Any
+
+from sqlalchemy import Engine, text
+
+from newstracker.agent.schemas import Article
+from newstracker.enrich.embeddings import Embedder, to_pgvector
+
+DIGEST_LIMIT = 40
+SEMANTIC_LIMIT = 20
+FALLBACK_DAYS = 30
+
+_COLUMNS = """v.article_id, v.company_name, v.title, v.description, v.link, v.source_name, v.pub_date,
+              v.tone_label, v.tone_score, v.topics"""
+
+
+def _articles(rows: list[Any]) -> list[Article]:
+    seen: dict[str, Article] = {}
+    for r in rows:
+        if r.article_id in seen:  # an article about two companies is cited once
+            continue
+        seen[r.article_id] = Article(
+            ref=len(seen) + 1,
+            article_id=r.article_id,
+            company=r.company_name,
+            title=r.title,
+            description=r.description,
+            link=r.link,
+            source_name=r.source_name,
+            pub_date=r.pub_date,
+            tone_label=r.tone_label,
+            tone_score=float(r.tone_score),
+            topics=list(r.topics),
+            similarity=float(r.similarity) if getattr(r, "similarity", None) is not None else None,
+        )
+    return list(seen.values())
+
+
+def retrieve_digest(engine: Engine, companies: list[str], days: int, topics: list[str]) -> list[Article]:
+    with engine.connect() as conn:
+        rows = conn.execute(
+            text(
+                f"""SELECT {_COLUMNS} FROM gold.article_view v
+                    WHERE v.company_slug = ANY(:companies)
+                      AND v.pub_date >= now() - make_interval(days => :days)
+                      AND (cardinality(CAST(:topics AS text[])) = 0 OR v.topics && CAST(:topics AS text[]))
+                    ORDER BY v.pub_date DESC NULLS LAST, v.confidence DESC
+                    LIMIT :limit"""
+            ),
+            {"companies": companies, "days": days, "topics": topics, "limit": DIGEST_LIMIT},
+        ).all()
+    return _articles(rows)
+
+
+def retrieve_semantic(
+    engine: Engine, embedder: Embedder, question: str, companies: list[str], days: int, topics: list[str]
+) -> list[Article]:
+    vec = to_pgvector(embedder.embed([question])[0])
+    with engine.connect() as conn:
+        rows = conn.execute(
+            text(
+                f"""SELECT {_COLUMNS}, 1 - (e.embedding <=> CAST(:vec AS vector)) AS similarity
+                    FROM gold.article_view v
+                    JOIN gold.article_embedding e USING (article_id)
+                    WHERE (cardinality(CAST(:companies AS text[])) = 0 OR v.company_slug = ANY(:companies))
+                      AND (cardinality(CAST(:topics AS text[])) = 0 OR v.topics && CAST(:topics AS text[]))
+                      AND v.pub_date >= now() - make_interval(days => :days)
+                    ORDER BY e.embedding <=> CAST(:vec AS vector)
+                    LIMIT :limit"""
+            ),
+            {"vec": vec, "companies": companies, "topics": topics, "days": days, "limit": SEMANTIC_LIMIT},
+        ).all()
+    return _articles(rows)
