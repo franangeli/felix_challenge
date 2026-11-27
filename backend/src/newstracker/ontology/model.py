@@ -1,0 +1,71 @@
+"""Ontology model loaded and validated from companies.yaml."""
+
+from __future__ import annotations
+
+from functools import lru_cache
+from importlib import resources
+from typing import Literal
+
+import yaml
+from pydantic import BaseModel, Field, model_validator
+
+MAX_QUERY_CHARS = 100  # NewsData free plan limit on `q`
+
+
+class QueryGroup(BaseModel):
+    slug: str
+    volume: Literal["high", "low"]
+    query: str = Field(max_length=MAX_QUERY_CHARS)
+
+
+class Company(BaseModel):
+    slug: str
+    name: str
+    sector: str
+    query_group: str
+    tickers: list[str]
+    aliases: list[str]
+    exclusions: list[str] = []
+
+
+class Topic(BaseModel):
+    slug: str
+    name: str
+    keywords: list[str]
+
+
+class Ontology(BaseModel):
+    query_groups: dict[str, QueryGroup]
+    companies: list[Company]
+    topics: list[Topic]
+
+    @model_validator(mode="after")
+    def _consistent(self) -> Ontology:
+        for c in self.companies:
+            if c.query_group not in self.query_groups:
+                raise ValueError(f"company {c.slug}: unknown query_group {c.query_group}")
+        tickers = [t for c in self.companies for t in c.tickers]
+        if len(tickers) != len(set(tickers)):
+            raise ValueError("duplicate ticker in ontology")
+        return self
+
+    def company_by_ticker(self, ticker: str) -> Company | None:
+        t = ticker.upper()
+        return next((c for c in self.companies if t in c.tickers), None)
+
+    def company_by_slug(self, slug: str) -> Company | None:
+        return next((c for c in self.companies if c.slug == slug), None)
+
+    def companies_in_group(self, group: str) -> list[Company]:
+        return [c for c in self.companies if c.query_group == group]
+
+
+def parse_ontology(raw: dict) -> Ontology:
+    groups = {slug: QueryGroup(slug=slug, **g) for slug, g in raw["query_groups"].items()}
+    return Ontology(query_groups=groups, companies=raw["companies"], topics=raw["topics"])
+
+
+@lru_cache
+def load_ontology() -> Ontology:
+    text = (resources.files("newstracker.ontology") / "companies.yaml").read_text(encoding="utf-8")
+    return parse_ontology(yaml.safe_load(text))
