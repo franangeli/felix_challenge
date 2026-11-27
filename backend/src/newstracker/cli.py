@@ -102,6 +102,21 @@ def enrich() -> None:
     typer.echo(f"enrich: {total} article(s) enriched")
 
 
+@app.command("demo")
+def demo() -> None:
+    """Load the SYNTHETIC demo dataset (no API key needed) and run transform + enrich."""
+    settings = _bootstrap("demo")
+    from newstracker.db import get_engine
+    from newstracker.demo.load import load_demo
+    from newstracker.enrich.embeddings import get_embedder
+
+    r = load_demo(get_engine(), get_embedder(settings.embedding_model))
+    typer.echo(
+        f"demo: {r['inserted']} new synthetic article(s) loaded, {r['enriched']} enriched. "
+        "They are labelled 'Synthetic Demo Feed'."
+    )
+
+
 @app.command("config")
 def show_config() -> None:
     """Validate .env and print the effective (non-secret) configuration."""
