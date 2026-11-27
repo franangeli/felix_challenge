@@ -20,7 +20,8 @@ done
 
 printf 'Waiting for services'
 while :; do
-  unhealthy="$(docker compose ps --format '{{.Service}} {{.Health}}' | awk '$2!="" && $2!="healthy" {print $1}')"
+  unhealthy="$(docker compose ps -a --format '{{.Service}} {{.State}} {{.Health}}' \
+    | awk '($2=="restarting") || ($2=="running" && $3!="" && $3!="healthy") {print $1}')"
   [ -z "$unhealthy" ] && { echo " ok"; break; }
   [ $SECONDS -gt $deadline ] && { echo " timeout waiting for: $unhealthy"; exit 1; }
   printf '.'; sleep 3
@@ -31,7 +32,7 @@ echo
 echo "Company News Tracker is up:"
 p=$(port frontend 3000 || true);        [ -n "$p" ] && echo "  App       http://localhost:$p"
 p=$(port api 8000 || true);             [ -n "$p" ] && echo "  API docs  http://localhost:$p/docs"
-p=$(port airflow-apiserver 8080 || true); [ -n "$p" ] && echo "  Airflow   http://localhost:$p"
+p=$(port airflow-apiserver 8080 || true); [ -n "$p" ] && echo "  Airflow   http://localhost:$p  (user admin, password = AIRFLOW_ADMIN_PASSWORD in .env)"
 p=$(port grafana 3000 || true);         [ -n "$p" ] && echo "  Grafana   http://localhost:$p"
 p=$(port postgres 5432 || true);        [ -n "$p" ] && echo "  Postgres  localhost:$p"
 echo

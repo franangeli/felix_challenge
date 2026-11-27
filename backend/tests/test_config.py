@@ -53,3 +53,15 @@ def test_reserve_must_be_below_budget(monkeypatch):
 def test_secrets_are_masked():
     assert mask_secrets("https://x/api?apikey=abc123&q=x") == "https://x/api?apikey=***&q=x"
     assert "secretvalue" not in mask_secrets("X-ACCESS-KEY: secretvalue")
+
+
+def test_empty_keys_count_as_missing(monkeypatch):
+    monkeypatch.setenv("NEWSDATA_API_KEY", "")
+    monkeypatch.setenv("LLM_MODEL", "  ")
+    s = Settings()
+    assert s.newsdata_api_key is None
+    assert s.resolved_llm_model == "extractive"
+    monkeypatch.setenv("LLM_PROVIDER", "openai")
+    monkeypatch.setenv("OPENAI_API_KEY", "")
+    with pytest.raises(ConfigError):
+        get_settings()
