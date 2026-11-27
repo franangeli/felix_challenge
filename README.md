@@ -19,6 +19,8 @@ make up        # builds and starts everything, then prints the URLs
 make demo      # optional: loads a small synthetic dataset so the UI has data right away
 ```
 
+> **Colima users:** Colima only shares your home folder with Docker, so clone the repo somewhere under `~`.
+
 `make setup` asks for three things. Press Enter to keep the default:
 
 | Setting | Why | Default |
