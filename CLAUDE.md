@@ -41,7 +41,7 @@ Prefer a rule a tool enforces over a sentence in this file. Order: deterministic
 - Do not relitigate a decision in `docs/adr/`. To change one, write a new ADR that supersedes it.
 - If implementation diverges from its plan, update the plan in the same commit.
 - Small commits, descriptive messages. No Co-Authored-By trailers.
-- Install must stay friendly (ADR 0008): every new env var goes into `.env.example`, `make setup` and the settings model.
+- Install must stay friendly (ADR 0008): every new env var goes into `env.example`, `make setup` and the settings model.
 - Never hardcode the poll interval (ADR 0007).
 - TODO: language/framework, formatting, naming, folder layout.
 
