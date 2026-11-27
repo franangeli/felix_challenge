@@ -1,0 +1,35 @@
+# Collects stdout of every container of this compose project and ships it to Loki.
+# Our services log one JSON object per line (structlog); JSON fields become queryable in Grafana.
+sources:
+  containers:
+    type: docker_logs
+    include_labels:
+      - "com.docker.compose.project=newstracker"
+    exclude_containers:
+      - "newstracker-vector"
+
+transforms:
+  shape:
+    type: remap
+    inputs: [containers]
+    source: |
+      svc = .label."com.docker.compose.service"
+      .service = if is_string(svc) { svc } else { "unknown" }
+      parsed, err = parse_json(.message)
+      if err == null && is_object(parsed) {
+        . = merge!(., parsed)
+      }
+      .level = downcase(string(.level) ?? "info")
+      del(.label)
+
+sinks:
+  loki:
+    type: loki
+    inputs: [shape]
+    endpoint: http://loki:3100
+    encoding:
+      codec: json
+    labels:
+      service: "{{ service }}"
+      level: "{{ level }}"
+    out_of_order_action: accept
