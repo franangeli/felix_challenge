@@ -7,6 +7,7 @@ Each node is a plain function of the state, so it can be unit-tested without the
 
 from __future__ import annotations
 
+import inspect
 import time
 from typing import Any, TypedDict
 
@@ -49,6 +50,14 @@ class AgentState(TypedDict, total=False):
     raw_response: str
     trace: Any  # agent.tracing.Tracer for this run (ADR 0011)
     gate_candidates: list[Article]
+    config: Any  # agent.registry.ActiveConfig for this run (None in unit tests -> repository defaults)
+
+
+def _takes_params(fn) -> bool:
+    try:
+        return "params" in inspect.signature(fn).parameters
+    except (TypeError, ValueError):
+        return False
 
 
 def build_graph(
@@ -77,10 +86,18 @@ def build_graph(
     def retrieve(state: AgentState) -> dict[str, Any]:
         warnings = list(state.get("warnings", []))
         days = state["days"]
+        cfg = state.get("config")
+        digest_limit = cfg.params.digest_limit if cfg else retrieval.DIGEST_LIMIT
+        semantic_limit = cfg.params.semantic_limit if cfg else retrieval.SEMANTIC_LIMIT
+        relevance_min = cfg.params.relevance_min if cfg else retrieval.RELEVANCE_MIN
         if state["route"] == "company_digest":
-            arts = retrieval.retrieve_digest(engine, state["companies"], days, state["topics"])
+            arts = retrieval.retrieve_digest(
+                engine, state["companies"], days, state["topics"], limit=digest_limit
+            )
             if not arts:
-                arts = retrieval.retrieve_digest(engine, state["companies"], retrieval.FALLBACK_DAYS, [])
+                arts = retrieval.retrieve_digest(
+                    engine, state["companies"], retrieval.FALLBACK_DAYS, [], limit=digest_limit
+                )
                 if arts:
                     warnings.append(
                         f"No articles in the last {days} day(s); widened to {retrieval.FALLBACK_DAYS} days."
@@ -89,11 +106,23 @@ def build_graph(
         else:
             embedder: Embedder = embedder_factory()
             arts = retrieval.retrieve_semantic(
-                engine, embedder, state["question"], state["companies"], days, state["topics"]
+                engine,
+                embedder,
+                state["question"],
+                state["companies"],
+                days,
+                state["topics"],
+                limit=semantic_limit,
             )
             if not arts and (state["topics"] or days < retrieval.FALLBACK_DAYS):
                 arts = retrieval.retrieve_semantic(
-                    engine, embedder, state["question"], state["companies"], retrieval.FALLBACK_DAYS, []
+                    engine,
+                    embedder,
+                    state["question"],
+                    state["companies"],
+                    retrieval.FALLBACK_DAYS,
+                    [],
+                    limit=semantic_limit,
                 )
                 if arts:
                     warnings.append("Few matches; widened the search to 30 days and all topics.")
@@ -102,7 +131,7 @@ def build_graph(
         # actually close to it; otherwise the nearest (unrelated) articles would be summarized.
         if state["route"] == "free_question" and not state["companies"] and not state["topics"]:
             best = max((a.similarity or 0.0 for a in arts), default=0.0)
-            if best < retrieval.RELEVANCE_MIN:
+            if best < relevance_min:
                 return {
                     "articles": [],
                     "days": days,
@@ -143,12 +172,24 @@ def build_graph(
             f"companies: {', '.join(state['companies']) or 'any'}; topics: "
             f"{', '.join(state['topics']) or 'any'}; last {state['days']} day(s)"
         )
-        prompt = build_prompt(state["question"], focus, arts, onto, state.get("feedback", ""))
-        result = summarize_fn(prompt)
+        cfg = state.get("config")
+        prompt = build_prompt(
+            state["question"],
+            focus,
+            arts,
+            onto,
+            state.get("feedback", ""),
+            template=cfg.prompt if cfg else None,
+        )
+        result = (
+            summarize_fn(prompt, params=cfg.params)
+            if cfg and _takes_params(summarize_fn)
+            else summarize_fn(prompt)
+        )
         usage = Usage(
             node="summarize",
             provider=provider,
-            model=model,
+            model=(cfg.params.model if cfg and cfg.params.model else model),
             input_tokens=result.input_tokens,
             output_tokens=result.output_tokens,
             latency_ms=result.latency_ms,

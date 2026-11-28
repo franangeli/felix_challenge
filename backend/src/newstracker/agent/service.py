@@ -7,8 +7,10 @@ from typing import Any
 
 from sqlalchemy import Engine
 
+from newstracker.agent import registry
 from newstracker.agent.graph import build_graph, final_tone
 from newstracker.agent.providers import SummarizeFn, structured_summarizer
+from newstracker.agent.registry import ActiveConfig
 from newstracker.agent.schemas import AskResponse
 from newstracker.agent.summarize import PROMPT_VERSION
 from newstracker.agent.tracing import Tracer, persist
@@ -61,10 +63,37 @@ class NewsAgent:
             usage=state.get("usage", []),
         )
 
-    def ask(self, question: str, lang: str | None = None) -> AskResponse:
-        tracer = Tracer(question=question, lang=lang, prompt_version=PROMPT_VERSION)
+    def _config(self, override: ActiveConfig | None) -> ActiveConfig | None:
+        if override is not None:
+            return override
         try:
-            state = self.graph.invoke({"question": question, "trace": tracer})
+            return registry.active_config(self.engine)
+        except Exception as exc:  # registry unreachable: answer with repository defaults, never fail
+            log.warning("agent.config_unavailable", error=str(exc)[:200])
+            return None
+
+    def _tracer(self, question: str, lang: str | None, cfg: ActiveConfig | None, draft: str | None) -> Tracer:
+        return Tracer(
+            question=question,
+            lang=lang,
+            prompt_version=cfg.prompt_label if cfg else PROMPT_VERSION,
+            params_version=cfg.params_label if cfg else None,
+            is_draft=draft is not None,
+            draft_hash=draft,
+        )
+
+    def ask(
+        self,
+        question: str,
+        lang: str | None = None,
+        config: ActiveConfig | None = None,
+        draft_hash: str | None = None,
+    ) -> AskResponse:
+        """`config` + `draft_hash` run an unpublished draft ("Try it" in the Studio)."""
+        cfg = self._config(config)
+        tracer = self._tracer(question, lang, cfg, draft_hash)
+        try:
+            state = self.graph.invoke({"question": question, "trace": tracer, "config": cfg})
             resp = self._response(state).model_copy(update={"run_id": str(tracer.run_id)})
         except Exception as exc:
             persist(self.engine, tracer, None, error=f"{type(exc).__name__}: {exc}"[:2000])
@@ -83,8 +112,9 @@ class NewsAgent:
 
     def stream(self, question: str, lang: str | None = None) -> Iterator[dict[str, Any]]:
         """Yields {"event": "node", "node": name} per graph step, then {"event": "result", "data": ...}."""
-        tracer = Tracer(question=question, lang=lang, prompt_version=PROMPT_VERSION)
-        state: dict[str, Any] = {"question": question, "trace": tracer}
+        cfg = self._config(None)
+        tracer = self._tracer(question, lang, cfg, None)
+        state: dict[str, Any] = {"question": question, "trace": tracer, "config": cfg}
         try:
             for update in self.graph.stream(state, stream_mode="updates"):
                 for node, delta in update.items():

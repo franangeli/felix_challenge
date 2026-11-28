@@ -19,20 +19,21 @@ class LLMResult:
     raw: str | None = None  # model output as text, for the trace (ADR 0011)
 
 
-SummarizeFn = Callable[[str], LLMResult]
+SummarizeFn = Callable[..., LLMResult]  # (prompt) or (prompt, params=AgentParams)
 
 
-def build_chat_model(settings: Settings):
-    provider, model, key = settings.llm_provider, settings.resolved_llm_model, settings.llm_api_key
+def build_chat_model(settings: Settings, model: str | None = None, temperature: float = 0.0):
+    provider, key = settings.llm_provider, settings.llm_api_key
+    model = model or settings.resolved_llm_model
     if provider == "openai":
         from langchain_openai import ChatOpenAI
 
-        return ChatOpenAI(model=model, api_key=key, temperature=0, timeout=60, max_retries=2)
+        return ChatOpenAI(model=model, api_key=key, temperature=temperature, timeout=60, max_retries=2)
     if provider == "anthropic":
         from langchain_anthropic import ChatAnthropic
 
         return ChatAnthropic(
-            model=model, api_key=key, temperature=0, timeout=60, max_retries=2, max_tokens=2048
+            model=model, api_key=key, temperature=temperature, timeout=60, max_retries=2, max_tokens=2048
         )
     if provider == "google":
         from langchain_google_genai import ChatGoogleGenerativeAI
@@ -40,7 +41,7 @@ def build_chat_model(settings: Settings):
         # Gemini 2.5 "thinks" by default: ~4k hidden tokens and ~20 s per digest. A cited summary of
         # given articles does not need it (measured: 22.9 s -> 1.2 s).
         return ChatGoogleGenerativeAI(
-            model=model, google_api_key=key, temperature=0, max_retries=2, thinking_budget=0
+            model=model, google_api_key=key, temperature=temperature, max_retries=2, thinking_budget=0
         )
     raise ValueError(f"no chat model for provider {provider!r}")
 
@@ -49,11 +50,17 @@ def structured_summarizer(settings: Settings) -> SummarizeFn | None:
     """Returns a prompt -> Digest function, or None for the extractive (keyless) mode."""
     if settings.llm_provider == "none":
         return None
-    runnable = build_chat_model(settings).with_structured_output(Digest, include_raw=True)
+    runnables: dict[tuple[str | None, float], object] = {}
 
-    def summarize(prompt: str) -> LLMResult:
+    def summarize(prompt: str, params=None) -> LLMResult:
+        # One client per (model, temperature): params come from the active registry version (ADR 0011).
+        key = (getattr(params, "model", None), float(getattr(params, "temperature", 0.0)))
+        if key not in runnables:
+            runnables[key] = build_chat_model(settings, key[0], key[1]).with_structured_output(
+                Digest, include_raw=True
+            )
         start = time.perf_counter()
-        out = runnable.invoke(prompt)
+        out = runnables[key].invoke(prompt)
         latency = int((time.perf_counter() - start) * 1000)
         if out.get("parsing_error") or out.get("parsed") is None:
             raise ValueError(f"LLM returned unparseable output: {out.get('parsing_error')}")

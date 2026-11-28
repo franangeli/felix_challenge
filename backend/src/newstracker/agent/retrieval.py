@@ -42,7 +42,9 @@ def _articles(rows: list[Any]) -> list[Article]:
     return list(seen.values())
 
 
-def retrieve_digest(engine: Engine, companies: list[str], days: int, topics: list[str]) -> list[Article]:
+def retrieve_digest(
+    engine: Engine, companies: list[str], days: int, topics: list[str], limit: int = DIGEST_LIMIT
+) -> list[Article]:
     with engine.connect() as conn:
         rows = conn.execute(
             text(
@@ -53,13 +55,19 @@ def retrieve_digest(engine: Engine, companies: list[str], days: int, topics: lis
                     ORDER BY v.pub_date DESC NULLS LAST, v.confidence DESC
                     LIMIT :limit"""
             ),
-            {"companies": companies, "days": days, "topics": topics, "limit": DIGEST_LIMIT},
+            {"companies": companies, "days": days, "topics": topics, "limit": limit},
         ).all()
     return _articles(rows)
 
 
 def retrieve_semantic(
-    engine: Engine, embedder: Embedder, question: str, companies: list[str], days: int, topics: list[str]
+    engine: Engine,
+    embedder: Embedder,
+    question: str,
+    companies: list[str],
+    days: int,
+    topics: list[str],
+    limit: int = SEMANTIC_LIMIT,
 ) -> list[Article]:
     vec = to_pgvector(embedder.embed([question])[0])
     with engine.connect() as conn:
@@ -74,6 +82,6 @@ def retrieve_semantic(
                     ORDER BY e.embedding <=> CAST(:vec AS vector)
                     LIMIT :limit"""
             ),
-            {"vec": vec, "companies": companies, "topics": topics, "days": days, "limit": SEMANTIC_LIMIT},
+            {"vec": vec, "companies": companies, "topics": topics, "days": days, "limit": limit},
         ).all()
     return _articles(rows)

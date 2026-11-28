@@ -109,3 +109,110 @@ def run_detail(run_id: uuid.UUID) -> dict[str, Any]:
         id=run_id,
     )
     return {**found[0], "spans": spans}
+
+
+# ----------------------------------------------------------------------------- config registry (ticket 24)
+
+
+class DraftRequest(BaseModel):
+    body: str | None = None  # prompt text (name = summarize)
+    params: dict[str, Any] | None = None  # agent parameters (name = agent)
+
+
+class TryRequest(DraftRequest):
+    question: str
+
+
+class PublishRequest(DraftRequest):
+    note: str | None = None
+    trial_run_id: uuid.UUID
+
+
+class RollbackRequest(BaseModel):
+    version: int
+    note: str | None = None
+
+
+def _validated(name: str, req: DraftRequest) -> tuple[str | None, dict[str, Any] | None, Any]:
+    from newstracker.agent import registry
+
+    settings = get_settings()
+    try:
+        if name == registry.PROMPT_NAME:
+            body = registry.validate_prompt(req.body or "")
+            return body, None, None
+        if name == registry.PARAMS_NAME:
+            params = registry.validate_params(req.params or {}, settings.llm_provider)
+            return None, params.model_dump(), params
+        raise registry.ConfigError(f"unknown config {name!r}")
+    except registry.ConfigError as exc:
+        raise HTTPException(422, str(exc)) from exc
+
+
+@router.get("/config")
+def config() -> dict[str, Any]:
+    from newstracker.agent import registry
+
+    with get_engine().begin() as conn:
+        data = registry.history(conn)
+    settings = get_settings()
+    return {
+        **data,
+        "provider": settings.llm_provider,
+        "default_model": settings.resolved_llm_model,
+        "models": registry.MODELS.get(settings.llm_provider, []),
+        "placeholders": sorted(registry.KNOWN_PLACEHOLDERS),
+    }
+
+
+@router.post("/config/{name}/try")
+def try_draft(name: str, req: TryRequest) -> dict[str, Any]:
+    """Run the question with the draft and with the active config; both runs are flagged as drafts."""
+    from newstracker.agent import registry
+    from newstracker.api.main import agent
+
+    body, params_dict, params = _validated(name, req)
+    engine = get_engine()
+    active = registry.active_config(engine)
+    draft_cfg = registry.with_draft(active, name, body, params)
+    h = registry.draft_hash(name, body, params_dict)
+    draft = agent().ask(req.question, config=draft_cfg, draft_hash=h)
+    baseline = agent().ask(req.question, config=active, draft_hash=f"baseline:{h}")
+    log.info("studio.try", name=name, draft_hash=h, run_id=draft.run_id)
+    return {
+        "draft_hash": h,
+        "draft": draft.model_dump(mode="json"),
+        "active": baseline.model_dump(mode="json"),
+    }
+
+
+@router.post("/config/{name}/publish")
+def publish(name: str, req: PublishRequest) -> dict[str, Any]:
+    from newstracker.agent import registry
+
+    body, params_dict, _ = _validated(name, req)
+    h = registry.draft_hash(name, body, params_dict)
+    engine = get_engine()
+    with engine.begin() as conn:
+        trial = conn.execute(
+            text("SELECT status FROM agent.run WHERE run_id = :id AND is_draft AND draft_hash = :h"),
+            {"id": req.trial_run_id, "h": h},
+        ).first()
+        if trial is None or trial.status == "error":
+            raise HTTPException(409, "Try this exact draft first (Try it must succeed before publishing).")
+        version = registry.publish(conn, name, body, params_dict, req.note)
+    log.info("studio.publish", name=name, version=version)
+    return {"name": name, "version": version}
+
+
+@router.post("/config/{name}/rollback")
+def rollback(name: str, req: RollbackRequest) -> dict[str, Any]:
+    from newstracker.agent import registry
+
+    try:
+        with get_engine().begin() as conn:
+            registry.rollback(conn, name, req.version, req.note)
+    except registry.ConfigError as exc:
+        raise HTTPException(422, str(exc)) from exc
+    log.info("studio.rollback", name=name, version=req.version)
+    return {"name": name, "version": req.version}

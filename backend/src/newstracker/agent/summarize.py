@@ -44,9 +44,18 @@ def _fmt_article(a: Article) -> str:
 
 
 def build_prompt(
-    question: str, focus: str, articles: list[Article], onto: Ontology, feedback: str = ""
+    question: str,
+    focus: str,
+    articles: list[Article],
+    onto: Ontology,
+    feedback: str = "",
+    template: str | None = None,
 ) -> str:
-    template = (resources.files("newstracker.agent") / "prompts" / f"{PROMPT_VERSION}.md").read_text("utf-8")
+    """`template` is the active prompt from the registry (ADR 0011); the file is the v1 seed."""
+    if template is None:
+        template = (resources.files("newstracker.agent") / "prompts" / f"{PROMPT_VERSION}.md").read_text(
+            "utf-8"
+        )
     topics = ", ".join([t.slug for t in onto.topics] + ["other"])
     fb = f"\nYour previous answer had problems, fix them: {feedback}\n" if feedback else ""
     return template.format(

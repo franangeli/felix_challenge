@@ -57,6 +57,7 @@ class Tracer:
     is_draft: bool = False
     prompt_version: str | None = None
     params_version: str | None = None
+    draft_hash: str | None = None
     spans: list[SpanRecord] = field(default_factory=list)
     started: float = field(default_factory=time.perf_counter)
     created_at: datetime = field(default_factory=lambda: datetime.now(UTC))
@@ -106,7 +107,9 @@ def _views(node: str, state: dict[str, Any], delta: dict[str, Any]) -> tuple[dic
                 "mode": "sql_digest" if state.get("route") == "company_digest" else "semantic",
                 "articles_found": 0 if blocked else len(arts),
                 "best_similarity": round(max(sims), 4) if sims else None,
-                "relevance_min": retrieval.RELEVANCE_MIN,
+                "relevance_min": state["config"].params.relevance_min
+                if state.get("config")
+                else retrieval.RELEVANCE_MIN,
                 "gate": "blocked"
                 if blocked
                 else ("passed" if state.get("route") == "free_question" else "n/a"),
@@ -228,6 +231,7 @@ def run_record(tracer: Tracer, response: Any | None, error: str | None) -> dict[
         "prompt_version": tracer.prompt_version,
         "params_version": tracer.params_version,
         "is_draft": tracer.is_draft,
+        "draft_hash": tracer.draft_hash,
         "citations": len(response.citations) if response is not None else 0,
         "retries": max(0, sum(1 for s in spans if s.node == "summarize") - 1),
         "answer": json.dumps(response.model_dump(mode="json")) if response is not None else None,
@@ -244,10 +248,10 @@ def persist(engine: Engine, tracer: Tracer, response: Any | None, error: str | N
                 text(
                     """INSERT INTO agent.run (run_id, created_at, question, lang, route, status, companies, topics,
                            period_days, total_ms, input_tokens, output_tokens, cost_usd, provider, model,
-                           prompt_version, params_version, is_draft, citations, retries, answer, error)
+                           prompt_version, params_version, is_draft, draft_hash, citations, retries, answer, error)
                        VALUES (:run_id, :created_at, :question, :lang, :route, :status, :companies, :topics,
                            :period_days, :total_ms, :input_tokens, :output_tokens, :cost_usd, :provider, :model,
-                           :prompt_version, :params_version, :is_draft, :citations, :retries,
+                           :prompt_version, :params_version, :is_draft, :draft_hash, :citations, :retries,
                            CAST(:answer AS jsonb), :error)"""
                 ),
                 run,
