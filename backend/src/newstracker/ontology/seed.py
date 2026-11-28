@@ -40,7 +40,12 @@ def seed_ontology(conn: Connection, onto: Ontology) -> dict[str, int]:
                 text("INSERT INTO ontology.ticker (ticker, company_id) VALUES (:t, :id)"),
                 {"t": t, "id": company_id},
             )
-        terms = [(a, "alias") for a in c.aliases] + [(e, "exclusion") for e in c.exclusions]
+        terms = (
+            [(t, "strong") for t in c.strong]
+            + [(t, "alias") for t in c.aliases]
+            + [(t, "weak") for t in c.weak]
+            + [(t, "exclusion") for t in c.exclusions]
+        )
         for term, kind in terms:
             conn.execute(
                 text(

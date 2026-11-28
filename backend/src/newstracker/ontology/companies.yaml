@@ -2,8 +2,11 @@
 #
 # query_groups: one NewsData request each. q <= 100 chars (free plan), OR-joined, exact phrases quoted.
 #   volume=high -> one company per group; volume=low -> companies share a request (ADR 0004).
-# companies.aliases: positive terms for entity resolution (word-boundary, case-insensitive).
-# companies.exclusions: veto terms (an article matching only these is not about the company).
+# Entity resolution terms per company (word-boundary; short all-caps terms are case-sensitive). ADR 0009:
+#   strong:     unambiguous names + every ticker. Can link from the description lede.
+#   aliases:    products and people. Link from the title only.
+#   weak:       ambiguous single words. Count only next to another term of the same company.
+#   exclusions: veto terms, removed before matching (Amazon rainforest, Lilly Allen).
 # topics: fixed taxonomy; keywords matched in title/description/NewsData keywords.
 
 query_groups:
@@ -23,77 +26,93 @@ companies:
     sector: Semiconductors
     query_group: nvidia
     tickers: [NVDA]
-    aliases: [Nvidia, NVDA, Jensen Huang, GeForce, Blackwell]
+    strong: [Nvidia, NVDA]
+    aliases: [Jensen Huang, GeForce, Blackwell]
     exclusions: []
   - slug: berkshire
     name: Berkshire Hathaway
     sector: Conglomerate
     query_group: berkshire
     tickers: [BRK.B]
-    aliases: [Berkshire Hathaway, Berkshire, Warren Buffett, Greg Abel, BRK.B]
+    strong: [Berkshire Hathaway, BRK.B]
+    aliases: [Warren Buffett, Greg Abel]
+    weak: [Berkshire]
     exclusions: [Berkshire Grey, Berkshire Hills, Berkshire County]
   - slug: alphabet
     name: Alphabet
     sector: Internet
     query_group: alphabet
     tickers: [GOOGL, GOOG]
-    aliases: [Alphabet, Google, GOOGL, GOOG, Sundar Pichai, YouTube, Waymo, DeepMind, Gemini AI]
+    strong: [Google, Alphabet Inc, GOOGL, GOOG]
+    aliases: [Sundar Pichai, YouTube, Waymo, DeepMind, Gemini AI]
+    weak: [Alphabet]
     exclusions: [alphabet soup]
   - slug: eli_lilly
     name: Eli Lilly
     sector: Pharmaceuticals
     query_group: eli_lilly
     tickers: [LLY]
-    aliases: [Eli Lilly, Lilly, LLY, Mounjaro, Zepbound, tirzepatide, orforglipron]
+    strong: [Eli Lilly, LLY]
+    aliases: [Mounjaro, Zepbound, tirzepatide, orforglipron, David Ricks]
+    weak: [Lilly]
     exclusions: [Lilly Allen, Lilly Singh]
   - slug: amazon
     name: Amazon
     sector: E-commerce & Cloud
     query_group: amazon
     tickers: [AMZN]
-    aliases: [Amazon.com, Amazon, AWS, Amazon Web Services, Andy Jassy, AMZN, Prime Video]
+    strong: [Amazon.com, AWS, Amazon Web Services, AMZN]
+    aliases: [Amazon, Andy Jassy, Prime Video]
     exclusions: [Amazon rainforest, Amazon River, Amazon basin, Amazonia, Amazonian]
   - slug: walmart
     name: Walmart
     sector: Retail
     query_group: walmart
     tickers: [WMT]
-    aliases: [Walmart, WMT, Sam's Club, Doug McMillon]
+    strong: [Walmart, WMT]
+    aliases: [Sam's Club, Doug McMillon]
     exclusions: []
   - slug: ge_aerospace
     name: GE Aerospace
     sector: Aerospace
     query_group: energy_industrials
     tickers: [GE]
-    aliases: [GE Aerospace, General Electric, Larry Culp, LEAP engine, CFM International]
+    strong: [GE Aerospace, General Electric, GE]
+    aliases: [Larry Culp, LEAP engine, CFM International]
     exclusions: [GE Vernova, GE HealthCare, GE Healthcare, GE Appliances]
   - slug: exxon
     name: ExxonMobil
     sector: Energy
     query_group: exxon
     tickers: [XOM]
-    aliases: [ExxonMobil, Exxon Mobil, Exxon, XOM, Darren Woods]
+    strong: [ExxonMobil, Exxon Mobil, Exxon, XOM]
+    aliases: [Darren Woods]
     exclusions: []
   - slug: nextera
     name: NextEra Energy
     sector: Utilities
     query_group: energy_industrials
     tickers: [NEE]
-    aliases: [NextEra Energy, NextEra, Florida Power & Light, FPL, NEE]
+    strong: [NextEra Energy, NEE]
+    aliases: [Florida Power & Light, FPL]
+    weak: [NextEra]
     exclusions: []
   - slug: linde
     name: Linde
     sector: Industrial Gases
     query_group: materials_reits
     tickers: [LIN]
-    aliases: [Linde plc, Linde, LIN]
+    strong: [Linde plc, LIN]
+    aliases: []
+    weak: [Linde]
     exclusions: [Linde-Werdelin, Lindemann]
   - slug: welltower
     name: Welltower
     sector: Healthcare REIT
     query_group: materials_reits
     tickers: [WELL]
-    aliases: [Welltower, WELL Health, Welltower Inc]
+    strong: [Welltower, Welltower Inc, WELL]
+    aliases: [WELL Health]
     exclusions: []
 
 topics:

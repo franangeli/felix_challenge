@@ -139,7 +139,7 @@ def route_question(onto: Ontology, question: str) -> RouteDecision:
     companies = []
     company_terms: list[str] = []
     for c in onto.companies:
-        terms = [*c.aliases, *c.tickers]
+        terms = c.all_terms  # strong already holds every ticker
         text = remove_terms(question, c.exclusions) if c.exclusions else question
         found = find_terms(text, terms)
         if found:

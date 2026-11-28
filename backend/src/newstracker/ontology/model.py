@@ -24,8 +24,26 @@ class Company(BaseModel):
     sector: str
     query_group: str
     tickers: list[str]
-    aliases: list[str]
+    strong: list[str]  # unambiguous names + every ticker; can link from the description lede (ADR 0009)
+    aliases: list[str] = []  # products and people; link from the title only
+    weak: list[str] = []  # ambiguous words; count only next to another term of the company
     exclusions: list[str] = []
+
+    @model_validator(mode="after")
+    def _terms_consistent(self) -> Company:
+        missing = [t for t in self.tickers if t not in self.strong]
+        if missing:
+            raise ValueError(f"company {self.slug}: ticker {missing} not in strong")
+        lists = (self.strong, self.aliases, self.weak)
+        seen = [t.casefold() for terms in lists for t in terms]
+        dupes = sorted({t for t in seen if seen.count(t) > 1})
+        if dupes:
+            raise ValueError(f"company {self.slug}: term {dupes} in more than one list")
+        return self
+
+    @property
+    def all_terms(self) -> list[str]:
+        return [*self.strong, *self.aliases, *self.weak]
 
 
 class Topic(BaseModel):

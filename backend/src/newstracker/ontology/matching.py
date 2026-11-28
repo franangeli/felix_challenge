@@ -28,6 +28,21 @@ def find_terms(text: str, terms: list[str]) -> list[str]:
     return [t for t in terms if term_pattern(t).search(text)]
 
 
+def count_mentions(text: str, terms: list[str]) -> int:
+    """Non-overlapping mentions of any term ("Alphabet Inc" counts once, not as Alphabet + Alphabet Inc)."""
+    if not text:
+        return 0
+    spans = sorted(m.span() for t in terms for m in term_pattern(t).finditer(text))
+    count, end = 0, -1
+    for start, stop in spans:
+        if start >= end:
+            count += 1
+            end = stop
+        else:
+            end = max(end, stop)
+    return count
+
+
 def remove_terms(text: str, terms: list[str]) -> str:
     """Blank out spans of the given terms (used to neutralize exclusions before alias matching)."""
     for t in sorted(terms, key=len, reverse=True):

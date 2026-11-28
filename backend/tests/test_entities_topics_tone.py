@@ -1,3 +1,6 @@
+import json
+from pathlib import Path
+
 import pytest
 
 from newstracker.enrich.tone import compute_tone
@@ -32,8 +35,55 @@ def test_entity_resolution(title, expected):
 
 
 def test_description_match_has_lower_confidence():
-    m = resolve_entities(load_ontology(), "Big Tech roundup", "ExxonMobil cut its capex plan", None)
+    m = resolve_entities(load_ontology(), "Big Tech roundup", "ExxonMobil (XOM) cut its capex plan", None)
     assert m[0].company_slug == "exxon" and m[0].confidence == pytest.approx(0.7)
+
+
+RELEVANCE_FIXTURES = json.loads((Path(__file__).parent / "fixtures" / "relevance_articles.json").read_text())
+
+
+@pytest.mark.parametrize("article", RELEVANCE_FIXTURES, ids=lambda a: a["title"][:40])
+def test_relevance_real_articles(article):
+    """Real NewsData articles (ADR 0009): passing mentions in tutorials must not link."""
+    assert slugs(article["title"], article["description"], article["keywords"]) == set(article["expected"])
+
+
+def test_relevance_title_link_has_full_confidence():
+    m = resolve_entities(load_ontology(), "Los Angeles schools block Google's AI features", None, None)
+    assert [(x.company_slug, x.confidence) for x in m] == [("alphabet", 1.0)]
+
+
+@pytest.mark.parametrize(
+    "title, description, keywords, expected",
+    [
+        # single passing strong mention in the description: no link
+        ("Ten tips for cloud backups", "Store copies on Google Drive or anywhere else.", None, set()),
+        # strong + second mention in the lede: link
+        ("Big Tech roundup", "Google said on Monday that Google Cloud revenue grew.", None, {"alphabet"}),
+        # strong + ticker in the lede: link
+        ("Market wrap", "Walmart (WMT) shares rose after results.", None, {"walmart"}),
+        # mentions only beyond the lede: no link
+        ("Long blog post", "x " * 200 + "Google Google Google GOOGL", None, set()),
+        # alias (product) only in the description: no link
+        ("Streaming wars heat up", "YouTube and YouTube Shorts gained viewers.", None, set()),
+        # weak term alone in the title: no link
+        ("The alphabet of modern finance", None, None, set()),
+        ("Linde wins chess open", None, None, set()),
+        # weak term plus another term of the company: link
+        ("Alphabet shares rise as Google Cloud grows", None, None, {"alphabet"}),
+        ("Lilly raises guidance on Mounjaro demand", None, None, {"eli_lilly"}),
+        ("Berkshire buys more stock", "Warren Buffett's company disclosed the stake.", None, {"berkshire"}),
+        ("Berkshire County fair opens", None, None, set()),
+        (
+            "Berkshire buys more stock",
+            "Berkshire Hathaway disclosed the stake on Friday.",
+            None,
+            {"berkshire"},
+        ),
+    ],
+)
+def test_relevance_rule(title, description, keywords, expected):
+    assert slugs(title, description, keywords) == expected
 
 
 def test_topics_multi_label_and_other():
