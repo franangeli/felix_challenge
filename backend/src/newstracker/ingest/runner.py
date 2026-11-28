@@ -19,11 +19,21 @@ from newstracker.ingest.client import (
     TransientError,
 )
 from newstracker.ingest.incremental import decide
-from newstracker.ingest.optimizer import BudgetConfig, plan_run, update_yield
+from newstracker.ingest.optimizer import BudgetConfig, GroupProgress, next_group, plan_run, update_yield
 from newstracker.logging import get_logger
 from newstracker.ontology import load_ontology
 
 log = get_logger(__name__)
+
+
+@dataclass
+class _GroupRun:
+    """Per-group cursor within one run."""
+
+    watermark: datetime | None
+    page_token: str | None = None
+    new: int = 0
+    credits: int = 0
 
 
 @dataclass
@@ -74,106 +84,115 @@ def run_ingestion(
     budget = plan.max_requests
     rate_limit_retried = False
     errors: list[str] = []
-    for group in plan.order:
-        if budget <= 0:
-            break
-        query_group = onto.query_groups[group]
-        query = query_group.query
-        page_token: str | None = None
-        page_no = 1
-        group_new = group_credits = 0
-        with engine.connect() as conn:
-            watermark = repo.group_watermark(conn, group)
-        while budget > 0:
-            try:
-                page = client.latest(query, page=page_token, field=query_group.field)
-            except RateLimitedError as exc:
-                _ledger_error(engine, run_id, group, page_no, exc)
-                summary.requests += 1
-                if exc.retry_after and not rate_limit_retried and exc.retry_after <= 60:
-                    rate_limit_retried = True
-                    bound.warning("ingest.rate_limited_retry", retry_after=exc.retry_after, code=exc.code)
-                    sleep(exc.retry_after)
-                    continue
-                summary.status, summary.message = "partial", f"rate limited ({exc.code})"
-                bound.warning("ingest.rate_limited_stop", code=exc.code)
-                _finish(engine, run_id, summary)
-                return summary
-            except AuthError as exc:
-                _ledger_error(engine, run_id, group, page_no, exc)
-                summary.requests += 1
-                summary.status, summary.message = "failed", f"auth failed ({exc.status} {exc.code})"
-                bound.error("newsdata.auth_failed", status=exc.status, code=exc.code)
-                _finish(engine, run_id, summary)
-                return summary
-            except (BadRequestError, TransientError) as exc:
-                _ledger_error(engine, run_id, group, page_no, exc)
-                summary.requests += 1
-                errors.append(f"{group}: {exc.code or exc.status}")
-                bound.warning(
-                    "ingest.group_failed", group=group, status=exc.status, code=exc.code, error=str(exc)[:200]
-                )
-                break
+    progress = {g: GroupProgress() for g in plan.order}
+    runs: dict[str, _GroupRun] = {}
 
-            budget -= 1
-            summary.requests += 1
-            summary.credits += page.credits
-            with engine.begin() as conn:
-                decision = decide(
-                    page.results,
-                    repo.seen_ids(conn, [r.get("article_id") for r in page.results if r.get("article_id")]),
-                    page.next_page,
-                    watermark,
-                )
-                response_id = repo.store_response(
-                    conn,
-                    run_id=run_id,
-                    group=group,
-                    params=page.params,
-                    http_status=page.status,
-                    credits=page.credits,
-                    body=page.body,
-                )
-                new = repo.upsert_articles(conn, response_id=response_id, group=group, results=page.results)
-                repo.record_ledger(
-                    conn,
-                    run_id=run_id,
-                    group=group,
-                    page=page_no,
-                    http_status=page.status,
-                    error_code=None,
-                    credits=page.credits,
-                    results=len(page.results),
-                    new_articles=new,
-                    api_remaining=page.api_remaining,
-                )
-            watermark = decision.watermark
-            group_new += new
-            group_credits += page.credits
-            bound.info(
-                "ingest.page",
-                group=group,
-                page=page_no,
-                results=len(page.results),
-                new=new,
-                api_remaining=page.api_remaining,
-                keep_paging=decision.keep_paging,
-            )
-            if not decision.keep_paging:
-                break
-            page_token, page_no = page.next_page, page_no + 1
-
-        if group_credits:
+    def save_states() -> None:
+        for group, gr in runs.items():
+            summary.new_articles += gr.new
+            if not gr.credits:
+                continue
             with engine.begin() as conn:
                 state = {s.slug: s for s in repo.group_states(conn)}[group]
                 repo.update_group_state(
                     conn,
                     group=group,
                     polled_at=now,
-                    yield_ewma=update_yield(state.yield_ewma, group_new, group_credits),
-                    watermark=watermark,
+                    yield_ewma=update_yield(state.yield_ewma, gr.new, gr.credits),
+                    watermark=gr.watermark,
                 )
-        summary.new_articles += group_new
+
+    # ADR 0009: next_group gives every group page 1 before any group gets page 2.
+    while budget > 0 and (group := next_group(plan.order, progress)):
+        prog = progress[group]
+        query_group = onto.query_groups[group]
+        if group not in runs:
+            with engine.connect() as conn:
+                runs[group] = _GroupRun(watermark=repo.group_watermark(conn, group))
+        gr = runs[group]
+        page_no = prog.pages + 1
+        try:
+            page = client.latest(query_group.query, page=gr.page_token, field=query_group.field)
+        except RateLimitedError as exc:
+            _ledger_error(engine, run_id, group, page_no, exc)
+            summary.requests += 1
+            if exc.retry_after and not rate_limit_retried and exc.retry_after <= 60:
+                rate_limit_retried = True
+                bound.warning("ingest.rate_limited_retry", retry_after=exc.retry_after, code=exc.code)
+                sleep(exc.retry_after)
+                continue
+            summary.status, summary.message = "partial", f"rate limited ({exc.code})"
+            bound.warning("ingest.rate_limited_stop", code=exc.code)
+            save_states()
+            _finish(engine, run_id, summary)
+            return summary
+        except AuthError as exc:
+            _ledger_error(engine, run_id, group, page_no, exc)
+            summary.requests += 1
+            summary.status, summary.message = "failed", f"auth failed ({exc.status} {exc.code})"
+            bound.error("newsdata.auth_failed", status=exc.status, code=exc.code)
+            save_states()
+            _finish(engine, run_id, summary)
+            return summary
+        except (BadRequestError, TransientError) as exc:
+            _ledger_error(engine, run_id, group, page_no, exc)
+            summary.requests += 1
+            errors.append(f"{group}: {exc.code or exc.status}")
+            bound.warning(
+                "ingest.group_failed", group=group, status=exc.status, code=exc.code, error=str(exc)[:200]
+            )
+            prog.done = True
+            continue
+
+        budget -= 1
+        summary.requests += 1
+        summary.credits += page.credits
+        with engine.begin() as conn:
+            decision = decide(
+                page.results,
+                repo.seen_ids(conn, [r.get("article_id") for r in page.results if r.get("article_id")]),
+                page.next_page,
+                gr.watermark,
+            )
+            response_id = repo.store_response(
+                conn,
+                run_id=run_id,
+                group=group,
+                params=page.params,
+                http_status=page.status,
+                credits=page.credits,
+                body=page.body,
+            )
+            new = repo.upsert_articles(conn, response_id=response_id, group=group, results=page.results)
+            repo.record_ledger(
+                conn,
+                run_id=run_id,
+                group=group,
+                page=page_no,
+                http_status=page.status,
+                error_code=None,
+                credits=page.credits,
+                results=len(page.results),
+                new_articles=new,
+                api_remaining=page.api_remaining,
+            )
+        gr.watermark = decision.watermark
+        gr.new += new
+        gr.credits += page.credits
+        gr.page_token = page.next_page
+        prog.pages = page_no
+        prog.can_page = decision.keep_paging
+        bound.info(
+            "ingest.page",
+            group=group,
+            page=page_no,
+            results=len(page.results),
+            new=new,
+            api_remaining=page.api_remaining,
+            keep_paging=decision.keep_paging,
+        )
+
+    save_states()
 
     if errors:
         summary.status = "partial"
