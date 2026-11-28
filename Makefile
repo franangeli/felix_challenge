@@ -57,7 +57,7 @@ test: check-env ## Run backend tests in Docker (against the compose Postgres)
 lint: ## Lint backend (needs uv locally)
 	@cd backend && uv run ruff check . && uv run ruff format --check .
 
-diagrams: ## Regenerate docs/diagrams/*.svg from scripts/gen_diagrams.py
+diagrams: ## Regenerate docs/diagrams (SVG, plus the architecture PNG when Chrome is installed)
 	@python3 scripts/gen_diagrams.py docs/diagrams
 
 reset: ## Delete ALL data (asks for confirmation)

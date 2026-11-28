@@ -2,7 +2,7 @@
 """Generates docs/diagrams/*.svg in the visual language of the Collective AI agentic-loop figure
 (zones with dashed frames, white cards, violet accent, black solid edges, violet/gray dashed feedback).
 Palette values reproduced from the reference style block; layout and content are our own."""
-import sys, pathlib
+import pathlib, shutil, subprocess, sys, tempfile
 from xml.sax.saxutils import escape
 
 OUT = pathlib.Path(sys.argv[1])
@@ -42,19 +42,54 @@ STYLE = """
     }
 """
 
-DEFS = """
+DEFS_TEMPLATE = """
   <defs>
     <marker id="ah-dark" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto-start-reverse" markerUnits="strokeWidth"><path class="m-dark" d="M 0,0 10,5 0,10 Z"/></marker>
     <marker id="ah-violet" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path class="m-violet" d="M 0,0 10,5 0,10 Z"/></marker>
     <marker id="ah-gray" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path class="m-gray" d="M 0,0 10,5 0,10 Z"/></marker>
-    <style>""" + STYLE + """    </style>
+    <style>{style}    </style>
   </defs>
 """
 
 
+def defs(style: str) -> str:
+    return DEFS_TEMPLATE.replace("{style}", style)
+
+
+# Felix visual identity (ADR 0010): tokens from frontend/src/app/globals.css. Plain + Saans load
+# from Felix's CDN (not stored in this repo); without network they fall back to Helvetica.
+FELIX_CDN = "https://cdn.prod.website-files.com/663002023d3d42ffa6937084/"
+FELIX_STYLE = f"""
+    @font-face{{font-family:Plain;font-weight:700;src:url({FELIX_CDN}67d230ac0aeb3e103c710adf_Plain-Extrabold.woff2) format('woff2')}}
+    @font-face{{font-family:Saans;font-weight:400;src:url({FELIX_CDN}67d328e781f32cc75a965c67_SaansRegular.woff2) format('woff2')}}
+    @font-face{{font-family:Saans;font-weight:600;src:url({FELIX_CDN}67d44757a54e8a0fa27d40e1_SaansSemiBold.woff2) format('woff2')}}
+    text{{font-family:Saans,'Helvetica Neue',Helvetica,Arial,sans-serif}}
+    .bg{{fill:#fefcf9}}
+    .zone{{fill:none;stroke:#cfcabf;stroke-width:3;stroke-dasharray:14 11}}
+    .zone-label{{fill:#35605f;font-size:28px;font-weight:600;letter-spacing:3px}}
+    .card{{fill:#ffffff;stroke:#dedad4;stroke-width:3}}
+    .card-hi{{fill:#dcff00;stroke:#082422;stroke-width:4}}
+    .card-soft{{fill:#d4fffe;stroke:#8dfdfa;stroke-width:3}}
+    .pill{{fill:#edebe9;stroke:#cfcabf;stroke-width:3}}
+    .title,.title-v{{fill:#082422;font-family:Plain,Saans,'Helvetica Neue',Arial,sans-serif;font-size:40px;font-weight:700;text-anchor:middle}}
+    .sub{{fill:#082422b3;font-size:29px;text-anchor:middle}}
+    .note{{fill:#082422;font-size:33px;font-weight:600}}
+    .note-mute{{fill:#082422b3;font-size:31px}}
+    .edge{{stroke:#082422;stroke-width:8;fill:none;marker-end:url(#ah-dark)}}
+    .edge-dash{{stroke:#877867;stroke-width:6;fill:none;stroke-dasharray:16 14;marker-end:url(#ah-gray)}}
+    .edge-v{{stroke:#35605f;stroke-width:6;fill:none;stroke-dasharray:16 14;marker-end:url(#ah-violet)}}
+    .lbl-gray{{fill:#877867;font-size:27px;font-weight:600;text-anchor:middle}}
+    .lbl-dark{{fill:#082422;font-size:27px;font-weight:600;text-anchor:middle}}
+    .lbl-v{{fill:#35605f;font-size:27px;font-weight:600}}
+    .caption{{fill:#35605f;font-size:32px;font-weight:600;text-anchor:middle}}
+    .m-dark{{fill:#082422}}.m-violet{{fill:#35605f}}.m-gray{{fill:#877867}}
+"""
+
+
 class Svg:
-    def __init__(self, w, h, title, desc):
+    def __init__(self, w, h, title, desc, style=STYLE, background=False):
         self.w, self.h, self.title, self.desc = w, h, title, desc
+        self.style, self.background = style, background
         self.parts = []
         self.cards = {}
 
@@ -80,11 +115,12 @@ class Svg:
 
     def render(self):
         body = "\n  ".join(self.parts)
+        bg = f'  <rect class="bg" width="{self.w}" height="{self.h}" rx="28"/>\n' if self.background else ""
         return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {self.w} {self.h}" '
                 f'width="{self.w}" height="{self.h}" role="img" aria-labelledby="t d" '
                 f"font-family=\"'Helvetica Neue', Helvetica, Arial, sans-serif\">\n"
                 f'  <title id="t">{escape(self.title)}</title>\n  <desc id="d">{escape(self.desc)}</desc>\n'
-                f'{DEFS}  {body}\n</svg>\n')
+                f'{defs(self.style)}{bg}  {body}\n</svg>\n')
 
 
 # ---------------------------------------------------------------- loop.svg
@@ -137,7 +173,7 @@ def loop():
 # ---------------------------------------------------------------- architecture.svg
 def arch():
     s = Svg(2400, 1640, "Architecture: frontend, serving, data, pipeline and observability",
-            "Next.js (English/Spanish, plus the Agent Studio) calls FastAPI. FastAPI runs a LangGraph agent that queries the gold layer in Postgres with SQL and pgvector and calls an LLM (OpenAI, Claude or Gemini). Airflow ingests NewsData.io every N minutes incrementally within a credit budget, transforms to silver and enriches to gold. Vector ships the logs of every service to Loki, visualized in Grafana.")
+            "Next.js (English/Spanish, plus the Agent Studio) calls FastAPI. FastAPI runs a LangGraph agent that queries the gold layer in Postgres with SQL and pgvector and calls an LLM (OpenAI, Claude or Gemini). Airflow ingests NewsData.io every N minutes incrementally within a credit budget, transforms to silver and enriches to gold. Vector ships the logs of every service to Loki, visualized in Grafana.", style=FELIX_STYLE, background=True)
     # 1 frontend
     s.zone(100, 50, 2200, 250, "1 · FRONTEND")
     s.card("user", 350, 115, "User", "browser", "card-soft", w=360, h=150)
@@ -159,7 +195,7 @@ def arch():
     s.text(1700, 676, "SQL + pgvector", "lbl-dark")
     # 3 data
     s.zone(100, 720, 2200, 260, "3 · DATA — POSTGRES + PGVECTOR")
-    s.card("onto", 360, 790, "ontology · ops · agent", "ledger · traces · prompts", w=440, h=140)
+    s.card("onto", 360, 790, "metadata", "ontology · ledger · traces", w=440, h=140)
     s.card("bronze", 820, 790, "bronze", "raw JSON", w=360, h=140)
     s.card("silver", 1400, 790, "silver", "clean, deduplicated", w=360, h=140)
     s.card("gold", 1960, 790, "gold", "LLM-ready", "card-hi", w=360, h=140)
@@ -193,4 +229,24 @@ def arch():
 OUT.mkdir(parents=True, exist_ok=True)
 (OUT / "loop.svg").write_text(loop().render(), encoding="utf-8")
 (OUT / "architecture.svg").write_text(arch().render(), encoding="utf-8")
+
+# The README shows a PNG: GitHub renders SVG as an image and does not load remote fonts,
+# so the architecture is rasterized with the Felix fonts (needs Google Chrome; skipped otherwise).
+CHROME = next(
+    (c for c in ("/Applications/Google Chrome.app/Contents/MacOS/Google Chrome", "google-chrome", "chromium")
+     if shutil.which(c) or pathlib.Path(c).exists()),
+    None,
+)
+if CHROME:
+    with tempfile.TemporaryDirectory() as tmp:
+        subprocess.run(
+            [CHROME, "--headless=new", "--disable-gpu", "--hide-scrollbars", f"--user-data-dir={tmp}",
+             "--window-size=2400,1640", "--virtual-time-budget=8000",
+             f"--screenshot={(OUT / 'architecture.png').resolve()}",
+             (OUT / "architecture.svg").resolve().as_uri()],
+            check=True, capture_output=True,
+        )
+    print("architecture.png rendered")
+else:
+    print("Chrome not found: architecture.png not regenerated")
 print("ok")

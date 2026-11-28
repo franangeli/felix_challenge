@@ -89,7 +89,7 @@ All ports bind to `127.0.0.1` and can be changed in `.env`.
 
 ## How it works
 
-![Architecture](docs/diagrams/architecture.svg)
+![Architecture](docs/diagrams/architecture.png)
 
 ### 1. Ingestion: spend 200 credits where the news is
 
