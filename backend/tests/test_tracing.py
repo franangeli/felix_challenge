@@ -169,7 +169,6 @@ def test_ask_persists_run_and_spans_and_api_reads_them(monkeypatch):
     assert nodes == ["router", "retrieve", "summarize", "verify_citations"]
 
     import newstracker.api.main as api
-
     from newstracker.api import studio_auth
     from newstracker.config import get_settings
 

@@ -2,7 +2,7 @@
 
 - Spec: specs/agent-studio.md (R4)
 - Blocked by: 22
-- Status: todo
+- Status: done
 
 ## Slice
 The owner edits the summarize prompt or the agent parameters in `/studio/config`, sees the diff, tries it on a question next to the active answer, publishes with a note, and the next question uses it without a rebuild; rollback restores the old version; every change is in the audit log and each run records its versions.
