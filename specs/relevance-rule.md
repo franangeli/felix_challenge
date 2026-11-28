@@ -14,7 +14,7 @@
    `exclusions` stay as today (removed before matching).
 2. An article links to a company when either:
    - **title**: the title contains a strong or alias term, or a weak term plus another term of that company anywhere in the article -> confidence 1.0;
-   - **meta**: title has no term, but description + keywords contain at least one strong term **and** (2+ term occurrences in total, or a ticker) -> confidence 0.7.
+   - **meta**: title has no term, but the description **lede (first 300 chars)** + keywords contain at least one strong term **and** (2+ non-overlapping mentions, or a ticker) -> confidence 0.7. Only the lede is read because NewsData sometimes puts whole blog bodies in `description` (found in ticket 10 plan).
    Otherwise no link. `MIN_CONFIDENCE` stays 0.5.
 3. `resolve_entities` stays a pure function; `matched_terms` records which terms fired.
 4. Ontology load fails with a clear error if a term appears in more than one list of the same company, or a ticker is missing from `strong`.

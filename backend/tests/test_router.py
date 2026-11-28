@@ -10,6 +10,7 @@ from newstracker.ontology import load_ontology
         ("What has the news said about AMZN?", "company_digest", ["amazon"]),
         ("What has the news said about Amazon?", "company_digest", ["amazon"]),
         ("news on GOOG", "company_digest", ["alphabet"]),
+        ("What has the news said about Alphabet?", "company_digest", ["alphabet"]),
         ("Summarize the latest news about Nvidia this week", "company_digest", ["nvidia"]),
         ("What did the news say about Nvidia export controls?", "free_question", ["nvidia"]),
         ("Compare Walmart and Amazon delivery news", "free_question", ["walmart", "amazon"]),
