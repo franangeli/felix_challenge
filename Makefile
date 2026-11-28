@@ -3,7 +3,7 @@ SHELL := /bin/bash
 COMPOSE := docker compose
 
 .DEFAULT_GOAL := help
-.PHONY: help setup up down logs ps test lint migrate config reset build check-env demo ingest relink doctor verify diagrams
+.PHONY: help setup up down logs ps test lint migrate config reset build check-env demo ingest relink doctor verify diagrams up-obs
 
 help: ## Show available commands
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-10s\033[0m %s\n", $$1, $$2}'
@@ -21,8 +21,12 @@ up: check-env ## Start the platform (builds images, applies migrations)
 	@$(COMPOSE) up -d --build
 	@bash scripts/wait-ready.sh
 
-down: ## Stop the platform (data is kept)
-	@$(COMPOSE) down
+up-obs: check-env ## Start the platform plus optional observability: Vector, Loki, Grafana (ADR 0012)
+	@COMPOSE_PROFILES=obs $(COMPOSE) up -d --build
+	@COMPOSE_PROFILES=obs bash scripts/wait-ready.sh
+
+down: ## Stop the platform, including optional services (data is kept)
+	@COMPOSE_PROFILES=obs $(COMPOSE) down
 
 logs: ## Follow logs of all services
 	@$(COMPOSE) logs -f --tail=100

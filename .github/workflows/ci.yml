@@ -74,6 +74,8 @@ jobs:
         run: make up
       - name: Verify
         run: make verify
+      - name: Optional observability starts provisioned
+        run: make up-obs && make verify
       - name: Logs on failure
         if: failure()
         run: docker compose ps -a && docker compose logs --tail=80

@@ -220,9 +220,9 @@ def arch():
     s.edge("M 700,1124 V 1020 H 360 V 942", "edge-v")
     s.text(384, 1009, "optimizer reads the ledger", "lbl-v")
     # 5 observability
-    s.zone(100, 1390, 2200, 200, "5 · OBSERVABILITY")
+    s.zone(100, 1390, 2200, 200, "5 · OBSERVABILITY — OPTIONAL (make up-obs)")
     s.text(134, 1500, "JSON logs of every service → Vector → Loki → Grafana", "note")
-    s.text(134, 1548, "Grafana: credits, runs, agent latency · Airflow UI: DAG runs · Agent Studio: one trace per question", "note-mute")
+    s.text(134, 1548, "Always on: /status · Airflow UI · Agent Studio (one trace per question)", "note-mute")
     return s
 
 

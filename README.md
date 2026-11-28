@@ -67,7 +67,7 @@ Database, Airflow and Grafana passwords are generated. Run `make setup` again to
 | http://localhost:3000/studio | Agent Studio: traces per node, prompt and parameter editor, metrics (password `ADMIN_PASSWORD` in `.env`) |
 | http://localhost:8000/docs | API (OpenAPI) |
 | http://localhost:8080 | Airflow (user `admin`, password `AIRFLOW_ADMIN_PASSWORD` in `.env`) |
-| http://localhost:3001 | Grafana (user `admin`, password `GRAFANA_ADMIN_PASSWORD` in `.env`) |
+| http://localhost:3001 | Grafana, **optional**: only after `make up-obs` (user `admin`, password `GRAFANA_ADMIN_PASSWORD` in `.env`) |
 
 All ports bind to `127.0.0.1` and can be changed in `.env`.
 
@@ -75,6 +75,7 @@ All ports bind to `127.0.0.1` and can be changed in `.env`.
 |---|---|
 | `make setup` | Create or update `.env` |
 | `make up` / `make down` | Start or stop everything; data is kept |
+| `make up-obs` | Same as `make up` plus the optional logs dashboard: Vector, Loki, Grafana ([ADR 0012](docs/adr/0012-observability-optional.md)) |
 | `make verify` | End-to-end smoke check, exit 0 = working. 0 NewsData credits |
 | `make doctor` | Diagnose Docker, `.env`, services, database and data. `LIVE=1` also tests the keys (1 credit, through the ledger) |
 | `make ingest` | Run ingest, transform and enrich once, outside the schedule |
@@ -159,7 +160,8 @@ API: `POST /api/ask`, `POST /api/ask/stream` (server-sent events, one per node),
 ### 7. Frontend and observability
 
 - **Next.js** in Felix's visual identity ([ADR 0010](docs/adr/0010-frontend-design-system.md)), English and Spanish, desktop and mobile: overview (KPIs, 14-day volume, tone by company, story of the moment), news board (kanban by tone or topic), company pages, free questions with citations, reports with CSV export, pipeline status.
-- **Logs:** every service logs JSON to stdout; Vector ships them to Loki; Grafana has a provisioned dashboard (credits today, API errors, requests per hour, new articles per run, agent latency, searchable logs).
+- **Where to look:** `/status` for the user (is news arriving, credits left), the Agent Studio for the agent, the Airflow UI for pipeline runs.
+- **Optional logs dashboard** ([ADR 0012](docs/adr/0012-observability-optional.md)): every service logs JSON to stdout. `make up-obs` adds Vector, which ships those logs to Loki, and Grafana with a provisioned dashboard: search the logs of all services at once, plus credits, API errors, requests per hour, new articles per run and agent latency per node over time. It is off by default because most of its panels repeat what the app already shows and it adds ~300 MB RAM; it pays off when operating the platform for weeks, not when evaluating it.
 
 ---
 
@@ -177,7 +179,7 @@ Each one earns its place against a requirement; the trade-off is written down so
 | **LangChain providers** | OpenAI, Anthropic or Gemini behind one switch ([ADR 0006](docs/adr/0006-multi-provider-llm.md)) | Locking to one vendor |
 | **fastembed (local embeddings)** | No key needed, and switching LLM provider never re-indexes | Provider embeddings (key required, re-index on change) |
 | **Next.js** | Server components call the API from the server (the API is never exposed to the browser), streaming, one codebase for desktop and mobile | A notebook or CLI: allowed, but less useful to show the answer, tone and sources |
-| **Vector + Loki + Grafana** | Collects every container's JSON logs without code changes; Grafana dashboards are provisioned as code | ELK (much heavier); only `docker logs` (no search across services) |
+| **Vector + Loki + Grafana (optional)** | The one thing the app does not give: searching the logs of all services at once and pipeline trends over weeks. Provisioned as code, **off by default** (`make up-obs`) because it repeats most of `/status` and costs ~300 MB RAM ([ADR 0012](docs/adr/0012-observability-optional.md)) | On by default (more to install for a tool few open); ELK (GBs of RAM); Prometheus (metrics already live in Postgres); `make logs` (no search) |
 | **Agent Studio (in-app)** | Traces, prompts and metrics live next to the data, no extra service or SaaS ([ADR 0011](docs/adr/0011-agent-studio.md)) | Langfuse / LangSmith (one more service or an external account) |
 
 ---
@@ -244,7 +246,7 @@ frontend/       Next.js app
 infra/          Postgres init, Loki, Vector, Grafana provisioning
 scripts/        setup, wait-ready, doctor, verify, diagram generator
 docs/
-  adr/          architecture decisions 0001-0011
+  adr/          architecture decisions 0001-0012
   work/         the process, one folder per round: intent, spec, tickets, plans
   diagrams/     architecture and workflow (generated: make diagrams)
   img/          README images

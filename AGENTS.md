@@ -42,7 +42,7 @@ Expected: `verify: PASS`, exit code 0. It checks services, the API, the question
 With an empty database the answer has 0 citations; that is expected. Data arrives with the first scheduled run (every 15 min, needs `NEWSDATA_API_KEY`), or now with `make ingest`. Without a key, `make demo` loads a small, clearly labelled synthetic dataset.
 
 ### 5. Report
-Give the user the URLs from step 3. The Agent Studio password is `ADMIN_PASSWORD` in `.env`: tell the user where it is, do not print it.
+Give the user the URLs from step 3. Grafana is optional and off by default (ADR 0012); start it with `make up-obs` only if the user asks for the logs dashboard. The Agent Studio password is `ADMIN_PASSWORD` in `.env`: tell the user where it is, do not print it.
 
 ### Running next to another copy of the stack
 Ports and the compose project can be overridden from the shell, so a second copy does not touch the first one's containers or data:
