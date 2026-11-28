@@ -8,7 +8,7 @@ from __future__ import annotations
 from functools import lru_cache
 from typing import Literal
 
-from pydantic import Field, SecretStr, ValidationError, model_validator
+from pydantic import Field, SecretStr, ValidationError, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 LLMProvider = Literal["none", "openai", "anthropic", "google"]
@@ -62,6 +62,22 @@ class Settings(BaseSettings):
     log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR"] = "INFO"
     log_format: Literal["json", "console"] = "json"
     service_name: str = "newstracker"
+
+    @field_validator(
+        "newsdata_api_key",
+        "openai_api_key",
+        "anthropic_api_key",
+        "google_api_key",
+        "llm_model",
+        "database_url_override",
+        mode="before",
+    )
+    @classmethod
+    def _empty_is_unset(cls, value):
+        """`KEY=` in .env means "not configured", never an empty secret."""
+        if isinstance(value, str) and not value.strip():
+            return None
+        return value
 
     @model_validator(mode="after")
     def _check(self) -> Settings:
