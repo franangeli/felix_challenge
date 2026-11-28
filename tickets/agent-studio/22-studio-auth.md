@@ -2,7 +2,7 @@
 
 - Spec: specs/agent-studio.md (R2)
 - Blocked by: 21
-- Status: todo
+- Status: done
 
 ## Slice
 `/studio` asks for the admin password; with it the owner sees a placeholder runs page; `/api/studio/*` rejects requests without a valid token.

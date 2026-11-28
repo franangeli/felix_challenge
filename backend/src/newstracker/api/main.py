@@ -17,6 +17,7 @@ from newstracker import __version__
 from newstracker.agent.schemas import AskRequest, AskResponse
 from newstracker.agent.service import NewsAgent
 from newstracker.api.overview import build_overview
+from newstracker.api.studio import public as studio_public
 from newstracker.api.studio import router as studio_router
 from newstracker.config import get_settings
 from newstracker.db import get_engine
@@ -40,6 +41,7 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+app.include_router(studio_public)
 app.include_router(studio_router)
 
 _agent: NewsAgent | None = None

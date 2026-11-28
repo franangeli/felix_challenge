@@ -1,7 +1,7 @@
-import { Activity, LayoutGrid, MessageCircleQuestion, type LucideIcon } from "lucide-react";
+import { Activity, LayoutGrid, MessageCircleQuestion, Workflow, type LucideIcon } from "lucide-react";
 import type { Dictionary } from "@/i18n";
 
-export type NavKey = keyof Pick<Dictionary["nav"], "overview" | "board" | "ask" | "reports" | "status">;
+export type NavKey = keyof Pick<Dictionary["nav"], "overview" | "board" | "ask" | "reports" | "status" | "studio">;
 
 export interface NavItem {
   key: NavKey;
@@ -14,6 +14,7 @@ export const NAV: NavItem[] = [
   { key: "overview", href: "/", icon: LayoutGrid },
   { key: "ask", href: "/ask", icon: MessageCircleQuestion },
   { key: "status", href: "/status", icon: Activity },
+  { key: "studio", href: "/studio", icon: Workflow },
 ];
 
 export function isActive(pathname: string, href: string): boolean {
