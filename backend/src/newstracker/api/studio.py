@@ -216,3 +216,102 @@ def rollback(name: str, req: RollbackRequest) -> dict[str, Any]:
         raise HTTPException(422, str(exc)) from exc
     log.info("studio.rollback", name=name, version=req.version)
     return {"name": name, "version": req.version}
+
+
+# ----------------------------------------------------------------------------- metrics (ticket 25)
+
+NODE_ORDER = ["router", "retrieve", "summarize", "verify_citations"]
+
+
+def rate(part: int | None, whole: int | None) -> float | None:
+    return round((part or 0) / whole, 4) if whole else None
+
+
+@router.get("/metrics")
+def metrics(days: int = Query(7, ge=1, le=90)) -> dict[str, Any]:
+    """Agent metrics from stored runs (drafts excluded): per node, per day, rates, per config version."""
+    with get_engine().connect() as conn:
+        q = lambda sql: [dict(r._mapping) for r in conn.execute(text(sql), {"days": days})]  # noqa: E731
+        window = "r.created_at >= now() - make_interval(days => :days) AND NOT r.is_draft"
+        totals = q(
+            f"""SELECT count(*) AS runs,
+                       count(*) FILTER (WHERE status = 'out_of_scope') AS out_of_scope,
+                       count(*) FILTER (WHERE status = 'error') AS errors,
+                       count(*) FILTER (WHERE retries > 0) AS retried,
+                       percentile_cont(0.5) WITHIN GROUP (ORDER BY total_ms) AS p50_ms,
+                       percentile_cont(0.95) WITHIN GROUP (ORDER BY total_ms) AS p95_ms,
+                       coalesce(sum(input_tokens), 0) AS input_tokens,
+                       coalesce(sum(output_tokens), 0) AS output_tokens,
+                       coalesce(sum(cost_usd), 0) AS cost_usd
+                FROM agent.run r WHERE {window}"""
+        )[0]
+        nodes = {
+            r["node"]: r
+            for r in q(
+                f"""SELECT s.node, count(*) AS executions,
+                           percentile_cont(0.5) WITHIN GROUP (ORDER BY s.duration_ms) AS p50_ms,
+                           percentile_cont(0.95) WITHIN GROUP (ORDER BY s.duration_ms) AS p95_ms,
+                           count(*) FILTER (WHERE s.status = 'error') AS errors
+                    FROM agent.span s JOIN agent.run r USING (run_id) WHERE {window} GROUP BY s.node"""
+            )
+        }
+        daily = q(
+            f"""SELECT (r.created_at AT TIME ZONE 'UTC')::date AS day, count(*) AS runs,
+                       coalesce(sum(input_tokens), 0) AS input_tokens, coalesce(sum(output_tokens), 0) AS output_tokens,
+                       coalesce(sum(cost_usd), 0) AS cost_usd,
+                       percentile_cont(0.5) WITHIN GROUP (ORDER BY total_ms) AS p50_ms
+                FROM agent.run r WHERE {window} GROUP BY 1 ORDER BY 1"""
+        )
+        versions = q(
+            f"""SELECT coalesce(prompt_version, '—') AS prompt_version, coalesce(params_version, '—') AS params_version,
+                       count(*) AS runs, min(created_at) AS first_run, max(created_at) AS last_run,
+                       percentile_cont(0.5) WITHIN GROUP (ORDER BY total_ms) AS p50_ms,
+                       count(*) FILTER (WHERE retries > 0) AS retried,
+                       count(*) FILTER (WHERE status = 'out_of_scope') AS out_of_scope,
+                       avg(citations) FILTER (WHERE status = 'ok') AS avg_citations,
+                       avg(coalesce(input_tokens, 0) + coalesce(output_tokens, 0)) FILTER (WHERE input_tokens IS NOT NULL)
+                           AS avg_tokens
+                FROM agent.run r WHERE {window} GROUP BY 1, 2 ORDER BY max(created_at) DESC"""
+        )
+    runs = totals["runs"]
+    return {
+        "days": days,
+        "totals": {
+            **{
+                k: totals[k]
+                for k in ("runs", "out_of_scope", "errors", "retried", "input_tokens", "output_tokens")
+            },
+            "cost_usd": float(totals["cost_usd"]),
+            "p50_ms": totals["p50_ms"],
+            "p95_ms": totals["p95_ms"],
+            "out_of_scope_rate": rate(totals["out_of_scope"], runs),
+            "retry_rate": rate(totals["retried"], runs),
+            "error_rate": rate(totals["errors"], runs),
+        },
+        "nodes": [
+            {
+                "node": n,
+                **{
+                    k: nodes.get(n, {}).get(k, 0 if k in ("executions", "errors") else None)
+                    for k in ("executions", "p50_ms", "p95_ms", "errors")
+                },
+            }
+            for n in NODE_ORDER
+        ],
+        "daily": [{**d, "day": d["day"].isoformat(), "cost_usd": float(d["cost_usd"])} for d in daily],
+        "versions": [
+            {
+                **{
+                    k: v[k]
+                    for k in ("prompt_version", "params_version", "runs", "first_run", "last_run", "p50_ms")
+                },
+                "retry_rate": rate(v["retried"], v["runs"]),
+                "out_of_scope_rate": rate(v["out_of_scope"], v["runs"]),
+                "avg_citations": round(float(v["avg_citations"]), 2)
+                if v["avg_citations"] is not None
+                else None,
+                "avg_tokens": round(float(v["avg_tokens"])) if v["avg_tokens"] is not None else None,
+            }
+            for v in versions
+        ],
+    }

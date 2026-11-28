@@ -2,7 +2,7 @@
 
 - Spec: specs/agent-studio.md (R5)
 - Blocked by: 21, 23
-- Status: todo
+- Status: done
 
 ## Slice
 `/studio/metrics` shows per-node p50/p95, daily tokens and cost, out-of-scope and retry rates, and compares prompt/params versions.
