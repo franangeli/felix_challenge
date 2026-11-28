@@ -1,6 +1,6 @@
 # 0011. Agent Studio: in-app tracing and versioned prompts/parameters
 
-- Status: proposed
+- Status: accepted
 - Date: 2026-11-28
 
 ## Context

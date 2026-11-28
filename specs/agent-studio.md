@@ -2,7 +2,7 @@
 
 - Intent: intent/agent-studio.md
 - ADRs: 0011 (extends 0005 agent, 0008 install, 0010 design)
-- Status: draft
+- Status: accepted
 
 ## Requirements
 
