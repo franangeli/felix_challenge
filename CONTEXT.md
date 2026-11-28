@@ -24,3 +24,8 @@ One name per idea. Use these terms in code, tickets, commits and reviews. Add a 
 | Search field | NewsData parameter a query group searches: `qInTitle` (high volume) or `qInMeta` (low volume). |
 | Re-link | Re-running entity resolution over existing silver and rebuilding gold, without new API calls. |
 | Topic | Fixed category assigned per article (earnings, regulation, product, legal, M&A, ...). |
+| Design tokens | Felix colors, radii, easing and fonts as CSS variables in `frontend/src/app/globals.css`; the only place hex values live (ADR 0010). |
+| App shell | Sidebar + top bar on desktop, bottom navigation + companies drawer on mobile, wrapping every page. |
+| News board | Read-only kanban of stored articles, columns by tone or topic (`/board`). |
+| Highlighted story | Most covered company + topic cluster of the last 24 h, shown on the Overview. |
+| Locale | UI language, `en` or `es`, stored in the `lang` cookie; also sets the digest language. |
