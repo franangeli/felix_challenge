@@ -48,6 +48,7 @@ All ports bind to `127.0.0.1`. If something looks wrong, run `make doctor`; `mak
 | `make up` / `make down` | Start or stop everything. Data is kept. |
 | `make demo` | Load the synthetic demo dataset (no key needed) |
 | `make ingest` | Run ingest, transform and enrich once, outside the schedule |
+| `make relink` | Re-apply the relevance rule (ADR 0009) to stored articles and rebuild gold. 0 credits. Pause the `ingest_newsdata` DAG while it runs |
 | `make doctor` | Check Docker, `.env`, services, database and data |
 | `make logs` / `make ps` | Follow logs / show service status |
 | `make test` | Backend tests in Docker, against an isolated test database |

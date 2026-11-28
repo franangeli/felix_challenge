@@ -108,6 +108,21 @@ def enrich() -> None:
     typer.echo(f"enrich: {total} article(s) enriched")
 
 
+@app.command("relink")
+def relink() -> None:
+    """Re-apply the relevance rule to stored articles and rebuild gold. No API calls, 0 credits."""
+    settings = _bootstrap("relink")
+    from newstracker.db import get_engine
+    from newstracker.enrich.embeddings import get_embedder
+    from newstracker.transform.relink import run_relink
+
+    s = run_relink(get_engine(), get_embedder(settings.embedding_model))
+    typer.echo(
+        f"relink: {s.articles} article(s) checked, linked {s.linked_before} -> {s.linked_after}, "
+        f"links +{s.added} -{s.removed}, changed={s.changed_articles}, re-enriched {s.reenriched}"
+    )
+
+
 @app.command("demo")
 def demo() -> None:
     """Load the SYNTHETIC demo dataset (no API key needed) and run transform + enrich."""
