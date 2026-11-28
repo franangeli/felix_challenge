@@ -2,7 +2,7 @@
 
 - Spec: specs/frontend-redesign.md (R3)
 - Blocked by: 16
-- Status: todo
+- Status: done
 
 ## Slice
 `/` shows greeting, tinted KPI cards with deltas, 14-day volume bars, tone by company, highlighted story, today feed and most covered, from `GET /api/overview`.

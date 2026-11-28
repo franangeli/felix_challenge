@@ -42,6 +42,11 @@ const BADGE_TINTS = [
   "bg-slate text-lime",
 ];
 
-export function badgeTint(index: number): string {
+// Stable order so a company keeps its colour in every list (sidebar, overview, board).
+const TICKER_ORDER = ["NVDA", "AMZN", "WMT", "GOOGL", "LLY", "XOM", "BRK.B", "GE", "NEE", "WELL", "LIN"];
+
+export function badgeTint(ticker: string): string {
+  const i = TICKER_ORDER.indexOf(ticker.toUpperCase());
+  const index = i >= 0 ? i : [...ticker].reduce((a, ch) => a + ch.charCodeAt(0), 0);
   return BADGE_TINTS[index % BADGE_TINTS.length];
 }

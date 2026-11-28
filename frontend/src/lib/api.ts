@@ -151,3 +151,56 @@ export function timeAgo(iso: string | null): string {
   if (diff < 86400) return `${Math.round(diff / 3600)} h ago`;
   return `${Math.round(diff / 86400)} d ago`;
 }
+
+export interface Delta {
+  value: number | null;
+  previous: number | null;
+  change: number | null;
+  pct: number | null;
+}
+
+export interface CompanyTone {
+  slug: string;
+  name: string;
+  ticker: string;
+  articles: number;
+  avg_tone: number | null;
+  positive: number;
+  neutral: number;
+  negative: number;
+}
+
+export interface FeedArticle {
+  article_id: string;
+  title: string | null;
+  link: string | null;
+  source_name: string | null;
+  pub_date: string | null;
+  tone_label: ToneLabel | null;
+  company_slug: string;
+  ticker: string | null;
+}
+
+export interface Overview {
+  kpis: {
+    new_articles_24h: Delta;
+    credits_left: { value: number; used: number; budget: number };
+    avg_tone_7d: Delta;
+    companies_7d: Delta;
+  };
+  volume: { days: { day: string; articles: number }[]; average: number };
+  tone_by_company: CompanyTone[];
+  highlight: {
+    company_slug: string;
+    company_name: string;
+    ticker: string | null;
+    topic: string;
+    articles: number;
+    avg_tone: number | null;
+    hours: number;
+    latest: { title: string | null; link: string | null; source_name: string | null; pub_date: string | null; tone_label: ToneLabel | null }[];
+  } | null;
+  today: FeedArticle[];
+  leaderboard: { slug: string; name: string; ticker: string; articles: number; avg_tone: number | null; share: number }[];
+  generated_at: string;
+}

@@ -72,3 +72,21 @@ def test_company_endpoints_and_unknown_ticker(client):
     assert client.get("/api/companies/LLY/timeline").json()
     assert client.get("/api/companies/TSLA").status_code == 404
     assert client.get("/api/status").json()["layers"]["gold"] > 0
+
+
+@requires_db
+def test_overview_shape(client):
+    o = client.get("/api/overview").json()
+    assert set(o) >= {
+        "kpis",
+        "volume",
+        "tone_by_company",
+        "highlight",
+        "today",
+        "leaderboard",
+        "generated_at",
+    }
+    assert set(o["kpis"]) == {"new_articles_24h", "credits_left", "avg_tone_7d", "companies_7d"}
+    assert len(o["volume"]["days"]) == 14
+    assert len(o["tone_by_company"]) == 11
+    assert 0 < len(o["today"]) <= 8 and len(o["leaderboard"]) <= 5

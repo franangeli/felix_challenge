@@ -47,14 +47,14 @@ export function CompanyDrawer({ open, onClose, companies }: { open: boolean; onC
               </button>
             </div>
             <div className="space-y-1 overflow-y-auto">
-              {companies.map((c, i) => (
+              {companies.map((c) => (
                 <Link
                   key={c.slug}
                   href={`/company/${encodeURIComponent(c.ticker)}`}
                   onClick={onClose}
                   className="flex min-h-12 items-center gap-3 rounded-[var(--radius-md)] p-2 hover:bg-stone"
                 >
-                  <TickerBadge ticker={c.ticker} index={i} />
+                  <TickerBadge ticker={c.ticker} />
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-sm font-medium">{c.name}</span>
                     <span className="block text-xs text-muted">
