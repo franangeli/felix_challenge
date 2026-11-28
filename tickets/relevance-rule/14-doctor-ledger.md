@@ -2,7 +2,7 @@
 
 - Spec: specs/relevance-rule.md (R5)
 - Blocked by: none
-- Status: todo
+- Status: done
 
 ## Slice
 `make doctor LIVE=1` spends its 1 credit through the ledger like every other call.
