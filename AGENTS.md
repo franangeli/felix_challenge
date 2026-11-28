@@ -50,7 +50,7 @@ Ports and the compose project can be overridden from the shell, so a second copy
 export COMPOSE_PROJECT_NAME=newstracker_eval FRONTEND_HOST_PORT=3100 API_HOST_PORT=8100 \
        POSTGRES_HOST_PORT=5533 AIRFLOW_HOST_PORT=8180 GRAFANA_HOST_PORT=3101
 make up && make verify
-docker compose down -v   # cleanup: removes only this project's containers and volumes
+docker compose down -v --rmi local   # cleanup, in the same shell (the exports above must be set): removes only this project's containers, volumes and images
 ```
 
 ### Troubleshooting

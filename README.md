@@ -37,7 +37,7 @@ Companies: Nvidia (NVDA), Berkshire Hathaway (BRK.B), Alphabet (GOOGL, GOOG), El
 
 ## Quickstart
 
-**You need:** Docker with Compose v2 and `make`. Give Docker at least **3 GB of RAM** and about **6 GB of disk**. No local Python or Node. Colima users: clone under your home folder.
+**You need:** Docker with Compose v2 and `make`. Give Docker at least **3 GB of RAM** and about **6 GB of disk**. No local Python or Node to run it (only for development: `uv` for `make lint`, `python3` for `make diagrams`). Colima users: clone under your home folder.
 
 ```bash
 git clone https://github.com/franangeli/felix_challenge.git && cd felix_challenge
@@ -48,7 +48,7 @@ make verify    # end-to-end check: services, API, the AMZN question, every page 
 
 > **AI agent installing this repo?** Follow the non-interactive runbook in [AGENTS.md](AGENTS.md).
 
-`make setup` asks four things; Enter keeps the default:
+`make setup` asks four things (1/4 to 4/4); Enter keeps the default:
 
 | Setting | Why | Default |
 |---|---|---|

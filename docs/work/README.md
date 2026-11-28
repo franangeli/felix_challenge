@@ -4,8 +4,10 @@ The process behind the code ([docs/sdlc.md](../sdlc.md)), one folder per round, 
 
 1. `intent.md`: what we wanted and why, settled by interrogation (`/grill-me`).
 2. `spec.md`: requirements and acceptance criteria.
-3. `tickets/`: vertical slices, each with a runnable acceptance check (`README.md` is the index with status).
+3. `tickets/`: vertical slices, each with a runnable acceptance check. `tickets/README.md` is the index with each ticket's status.
 4. `plans/NN.md`: the accepted plan for ticket NN, updated when the implementation diverged.
+
+Exceptions: round 01 predates the per-ticket files, so its tickets live only in the index and its plans were not kept. Ticket 14 was a small fix without a plan; ticket 15 is not done.
 
 | Round | Tickets | Summary |
 |---|---|---|

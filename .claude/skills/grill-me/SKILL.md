@@ -8,7 +8,7 @@ description: Interrogate the user before any spec or code. Use when starting a f
 Goal: reach a definition precise enough to write a spec. A wrong premise costs more than an hour of questions.
 
 ## Process
-1. Read what exists first: `docs/challenge_mail.txt`, `CONTEXT.md`, `docs/adr/`, `intent/`, `specs/`. Never ask what the repo already answers.
+1. Read what exists first: `docs/challenge_mail.txt`, `CONTEXT.md`, `docs/adr/`, `docs/work/*/intent.md` and `docs/work/*/spec.md`. Never ask what the repo already answers.
 2. List the design branches (data, ingestion, API, UI, summarization, infra, limits, deliverables).
 3. Ask one branch at a time, 1-3 questions, each with your recommended default. Prefer multiple choice. Wait for the answer.
 4. Mark each branch **resolved** or **deferred** (with why). Stop when none is open.

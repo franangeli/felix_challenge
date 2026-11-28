@@ -6,13 +6,13 @@ One name per idea. Use these terms in code, tickets, commits and reviews. Add a 
 |------|---------|
 | Ticker | Stock symbol we track (NVDA, BRK.B, GOOGL, GOOG, LLY, AMZN, GE, WMT, XOM, NEE, LIN, WELL). |
 | Company | Entity behind one or more tickers (GOOGL and GOOG share Alphabet). |
-| Poll cycle | One scheduled 15-minute run of the ingestor. |
+| Poll cycle | One scheduled run of the ingestor, every `POLL_INTERVAL_MINUTES` (default 15, ADR 0007). |
 | Credit | One unit of the NewsData.io daily quota (free plan: 200/day, 1 request = 1 credit = up to 10 articles). |
 | Ledger | Table recording every API call and credits spent, used to stay under the daily cap. |
 | Article | One news item returned by NewsData.io, stored raw and normalized. |
 | Digest | The summary + tone the app returns for a ticker ("what has the news said about X?"). |
-| Bronze / Silver / Gold | Postgres schemas: raw responses / clean deduplicated articles / LLM-ready data (ADR 0001). |
-| Watermark | Latest `pubDate` seen per company; marks where the next incremental poll starts. |
+| Bronze / Silver / Gold | Postgres schemas: raw responses / clean deduplicated articles / one row per article and company with tone, topics and embedding (ADR 0001). |
+| Watermark | Latest `pubDate` seen per query group; marks where the next incremental poll starts. |
 | Yield | New articles obtained per credit spent, per company; drives the credit optimizer. |
 | Credit optimizer | Decides before each poll which company (or group) to query, within the daily and 15-min caps (ADR 0004). |
 | Freshness floor | Max time a company can go without being polled, regardless of yield. |

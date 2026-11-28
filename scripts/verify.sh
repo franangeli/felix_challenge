@@ -34,7 +34,7 @@ answer=$(curl -fsS -m 120 -X POST "$API/api/ask" -H 'content-type: application/j
 if echo "$answer" | grep -q '"route":"company_digest"'; then
   cites=$(echo "$answer" | grep -o '"article_id"' | wc -l | tr -d ' ')
   ok "ask \"What has the news said about AMZN?\": company_digest, $cites cited article(s)"
-  [ "$cites" -eq 0 ] && echo "         no articles yet: wait for the first scheduled run, run 'make ingest', or 'make demo'"
+  [ "$cites" -eq 0 ] && echo "         no articles yet. With NEWSDATA_API_KEY: wait for the first scheduled run or 'make ingest'. Without: 'make demo'"
 else
   bad "POST /api/ask did not return a company_digest"
 fi
