@@ -34,6 +34,46 @@ def db_upgrade() -> None:
     get_logger().info("db.upgraded")
 
 
+@app.command("seed")
+def seed() -> None:
+    """Load the ontology (companies, tickers, aliases, topics) into the database. Idempotent."""
+    _bootstrap("cli")
+    from newstracker.db import transaction
+    from newstracker.ontology import load_ontology
+    from newstracker.ontology.seed import seed_ontology
+
+    with transaction() as conn:
+        counts = seed_ontology(conn, load_ontology())
+    get_logger().info("ontology.seeded", **counts)
+
+
+@app.command("ingest")
+def ingest() -> None:
+    """Run one incremental ingestion from NewsData.io within the credit budget."""
+    settings = _bootstrap("ingest")
+    log = get_logger()
+    if settings.newsdata_api_key is None:
+        log.warning("ingest.no_api_key", hint="set NEWSDATA_API_KEY with `make setup`; demo mode only")
+        typer.echo("NEWSDATA_API_KEY is not set: ingestion skipped (demo mode). Run `make setup` to add it.")
+        return
+    from newstracker.db import get_engine
+    from newstracker.ingest.client import NewsDataClient
+    from newstracker.ingest.runner import run_ingestion
+
+    with NewsDataClient(
+        settings.newsdata_api_key.get_secret_value(),
+        settings.newsdata_base_url,
+        settings.newsdata_timeout_seconds,
+    ) as client:
+        summary = run_ingestion(get_engine(), settings, client)
+    typer.echo(
+        f"ingest {summary.status}: {summary.requests} request(s), {summary.credits} credit(s), "
+        f"{summary.new_articles} new article(s) {summary.message}".strip()
+    )
+    if summary.status == "failed":
+        raise typer.Exit(code=1)
+
+
 @app.command("config")
 def show_config() -> None:
     """Validate .env and print the effective (non-secret) configuration."""

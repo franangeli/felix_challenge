@@ -1,0 +1,107 @@
+# Lightweight ontology (ADR 0003). Versioned: changes go through PR review.
+#
+# query_groups: one NewsData request each. q <= 100 chars (free plan), OR-joined, exact phrases quoted.
+#   volume=high -> one company per group; volume=low -> companies share a request (ADR 0004).
+# companies.aliases: positive terms for entity resolution (word-boundary, case-insensitive).
+# companies.exclusions: veto terms (an article matching only these is not about the company).
+# topics: fixed taxonomy; keywords matched in title/description/NewsData keywords.
+
+query_groups:
+  nvidia:      {volume: high, query: 'Nvidia OR NVDA OR "Jensen Huang"'}
+  berkshire:   {volume: high, query: '"Berkshire Hathaway" OR "Warren Buffett" OR "Greg Abel"'}
+  alphabet:    {volume: high, query: 'Alphabet OR Google OR GOOGL OR "Sundar Pichai"'}
+  eli_lilly:   {volume: high, query: '"Eli Lilly" OR Mounjaro OR Zepbound OR LLY'}
+  amazon:      {volume: high, query: '"Amazon.com" OR AWS OR "Andy Jassy" OR "Amazon shares" OR "Amazon stock"'}
+  walmart:     {volume: high, query: 'Walmart OR WMT'}
+  exxon:       {volume: high, query: 'ExxonMobil OR "Exxon Mobil" OR Exxon'}
+  energy_industrials: {volume: low, query: '"GE Aerospace" OR "NextEra Energy" OR "NextEra"'}
+  materials_reits:    {volume: low, query: '"Linde plc" OR "Linde" OR Welltower'}
+
+companies:
+  - slug: nvidia
+    name: Nvidia
+    sector: Semiconductors
+    query_group: nvidia
+    tickers: [NVDA]
+    aliases: [Nvidia, NVDA, Jensen Huang, GeForce, Blackwell]
+    exclusions: []
+  - slug: berkshire
+    name: Berkshire Hathaway
+    sector: Conglomerate
+    query_group: berkshire
+    tickers: [BRK.B]
+    aliases: [Berkshire Hathaway, Berkshire, Warren Buffett, Greg Abel, BRK.B]
+    exclusions: [Berkshire Grey, Berkshire Hills, Berkshire County]
+  - slug: alphabet
+    name: Alphabet
+    sector: Internet
+    query_group: alphabet
+    tickers: [GOOGL, GOOG]
+    aliases: [Alphabet, Google, GOOGL, GOOG, Sundar Pichai, YouTube, Waymo, DeepMind, Gemini AI]
+    exclusions: [alphabet soup]
+  - slug: eli_lilly
+    name: Eli Lilly
+    sector: Pharmaceuticals
+    query_group: eli_lilly
+    tickers: [LLY]
+    aliases: [Eli Lilly, Lilly, LLY, Mounjaro, Zepbound, tirzepatide, orforglipron]
+    exclusions: [Lilly Allen, Lilly Singh]
+  - slug: amazon
+    name: Amazon
+    sector: E-commerce & Cloud
+    query_group: amazon
+    tickers: [AMZN]
+    aliases: [Amazon.com, Amazon, AWS, Amazon Web Services, Andy Jassy, AMZN, Prime Video]
+    exclusions: [Amazon rainforest, Amazon River, Amazon basin, Amazonia, Amazonian]
+  - slug: walmart
+    name: Walmart
+    sector: Retail
+    query_group: walmart
+    tickers: [WMT]
+    aliases: [Walmart, WMT, Sam's Club, Doug McMillon]
+    exclusions: []
+  - slug: ge_aerospace
+    name: GE Aerospace
+    sector: Aerospace
+    query_group: energy_industrials
+    tickers: [GE]
+    aliases: [GE Aerospace, General Electric, Larry Culp, LEAP engine, CFM International]
+    exclusions: [GE Vernova, GE HealthCare, GE Healthcare, GE Appliances]
+  - slug: exxon
+    name: ExxonMobil
+    sector: Energy
+    query_group: exxon
+    tickers: [XOM]
+    aliases: [ExxonMobil, Exxon Mobil, Exxon, XOM, Darren Woods]
+    exclusions: []
+  - slug: nextera
+    name: NextEra Energy
+    sector: Utilities
+    query_group: energy_industrials
+    tickers: [NEE]
+    aliases: [NextEra Energy, NextEra, Florida Power & Light, FPL, NEE]
+    exclusions: []
+  - slug: linde
+    name: Linde
+    sector: Industrial Gases
+    query_group: materials_reits
+    tickers: [LIN]
+    aliases: [Linde plc, Linde, LIN]
+    exclusions: [Linde-Werdelin, Lindemann]
+  - slug: welltower
+    name: Welltower
+    sector: Healthcare REIT
+    query_group: materials_reits
+    tickers: [WELL]
+    aliases: [Welltower, WELL Health, Welltower Inc]
+    exclusions: []
+
+topics:
+  - {slug: earnings, name: Earnings & guidance, keywords: [earnings, quarterly results, revenue, profit, guidance, EPS, quarter, forecast, outlook, beat estimates, missed estimates]}
+  - {slug: markets, name: Stock & markets, keywords: [shares, stock, market cap, valuation, rally, sell-off, analyst, price target, upgrade, downgrade, investors]}
+  - {slug: product, name: Products & technology, keywords: [launch, product, chip, AI, model, drug, trial, approval, engine, platform, release, data center]}
+  - {slug: regulation, name: Regulation & policy, keywords: [regulator, regulation, antitrust, FTC, SEC, FDA, tariff, export controls, lawmakers, policy, probe, investigation]}
+  - {slug: legal, name: Legal, keywords: [lawsuit, court, judge, settlement, sued, litigation, verdict, fine]}
+  - {slug: deals, name: M&A & partnerships, keywords: [acquisition, acquire, merger, deal, partnership, stake, buyback, investment, joint venture]}
+  - {slug: operations, name: Operations & workforce, keywords: [layoffs, jobs, hiring, factory, plant, supply chain, strike, workers, expansion, outage]}
+  - {slug: leadership, name: Leadership, keywords: [CEO, chief executive, CFO, board, succession, resigns, appointed, executive]}
