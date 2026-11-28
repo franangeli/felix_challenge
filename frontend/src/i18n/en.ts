@@ -189,6 +189,17 @@ export const en = {
       citations: "citations",
     },
   },
+  board: {
+    title: "News board",
+    subtitle: "Stored articles as columns. Switch between tone and topic.",
+    byTone: "By tone",
+    byTopic: "By topic",
+    all: "All",
+    period: { "1": "24 h", "7": "7 days", "30": "30 days" },
+    total: "{n} unique articles",
+    empty: "Nothing here",
+    open: "Open article",
+  },
 };
 
 export type Dictionary = typeof en;

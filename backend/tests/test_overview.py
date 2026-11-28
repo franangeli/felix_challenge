@@ -2,7 +2,7 @@ from datetime import date
 
 import pytest
 
-from newstracker.api.overview import dedupe_feed, delta, fill_days, pick_highlight
+from newstracker.api.overview import board_columns, dedupe_feed, delta, fill_days, pick_highlight
 
 
 @pytest.mark.parametrize(
@@ -63,3 +63,29 @@ def test_dedupe_feed_collapses_syndicated_titles():
     ]
     assert [r["article_id"] for r in dedupe_feed(rows, limit=8)] == ["a", "c", "e"]
     assert len(dedupe_feed(rows, limit=2)) == 2
+
+
+def test_board_columns_by_tone_and_topic():
+    rows = [
+        {
+            "article_id": "a",
+            "title": "Nvidia beats",
+            "tone_label": "positive",
+            "topics": ["earnings", "markets"],
+        },
+        {
+            "article_id": "b",
+            "title": "Nvidia beats - Reuters",
+            "tone_label": "positive",
+            "topics": ["earnings"],
+        },
+        {"article_id": "c", "title": "Probe opened", "tone_label": "negative", "topics": ["regulation"]},
+        {"article_id": "d", "title": "Plain", "tone_label": None, "topics": []},
+    ]
+    tone = board_columns(rows, "tone", ["earnings", "markets", "regulation"], 30)
+    assert [(c["key"], c["count"]) for c in tone] == [("positive", 1), ("neutral", 1), ("negative", 1)]
+    topic = {
+        c["key"]: c["count"] for c in board_columns(rows, "topic", ["earnings", "markets", "regulation"], 30)
+    }
+    assert topic == {"earnings": 1, "markets": 1, "regulation": 1, "other": 1}
+    assert len(board_columns(rows * 1, "tone", [], 0)[0]["articles"]) == 0

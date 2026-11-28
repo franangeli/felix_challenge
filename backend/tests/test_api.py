@@ -90,3 +90,13 @@ def test_overview_shape(client):
     assert len(o["volume"]["days"]) == 14
     assert len(o["tone_by_company"]) == 11
     assert 0 < len(o["today"]) <= 8 and len(o["leaderboard"]) <= 5
+
+
+@requires_db
+def test_articles_board(client):
+    b = client.get("/api/articles", params={"group": "tone", "days": 30}).json()
+    assert [c["key"] for c in b["columns"]] == ["positive", "neutral", "negative"] and b["total"] > 0
+    t = client.get("/api/articles", params={"group": "topic", "days": 30, "company": "AMZN"}).json()
+    assert t["columns"][-1]["key"] == "other"
+    assert all(a["company_slug"] == "amazon" for c in t["columns"] for a in c["articles"])
+    assert client.get("/api/articles", params={"group": "bad"}).status_code == 422

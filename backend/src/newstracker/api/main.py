@@ -5,7 +5,7 @@ from __future__ import annotations
 import json
 from collections.abc import Iterator
 from datetime import datetime
-from typing import Any
+from typing import Any, Literal
 
 from fastapi import FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
@@ -16,7 +16,7 @@ from sqlalchemy import text
 from newstracker import __version__
 from newstracker.agent.schemas import AskRequest, AskResponse
 from newstracker.agent.service import NewsAgent
-from newstracker.api.overview import build_overview
+from newstracker.api.overview import build_board, build_overview
 from newstracker.api.studio import public as studio_public
 from newstracker.api.studio import router as studio_router
 from newstracker.config import get_settings
@@ -187,6 +187,17 @@ def overview() -> dict[str, Any]:
     """Dashboard data: KPIs with deltas, 14-day volume, tone by company, highlighted story, feed, leaderboard."""
     with get_engine().connect() as conn:
         return build_overview(conn, settings)
+
+
+@app.get("/api/articles", tags=["companies"])
+def articles_board(
+    company: str | None = Query(None, description="Ticker or slug; omit for all companies"),
+    days: int = Query(7, ge=1, le=90),
+    group: Literal["tone", "topic"] = "tone",
+) -> dict[str, Any]:
+    """News board: stored articles as columns by tone or by topic, newest first, syndicated copies collapsed."""
+    with get_engine().connect() as conn:
+        return build_board(conn, company, days, group)
 
 
 @app.get("/api/status", tags=["ops"])
