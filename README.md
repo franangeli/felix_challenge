@@ -28,12 +28,14 @@ make demo      # optional: loads a small synthetic dataset so the UI has data ri
 | `NEWSDATA_API_KEY` | Live news. Get a free key at [newsdata.io/register](https://newsdata.io/register). | Empty, which means demo mode |
 | `LLM_PROVIDER` and its key | Summaries written by `openai`, `anthropic` or `google`. | `none`, an extractive summary that needs no key |
 | `POLL_INTERVAL_MINUTES` | How often ingestion runs (1 to 1440). | `15` |
+| `ADMIN_PASSWORD` | Password for the Agent Studio (`/studio`). Enter in `make setup` generates one. | generated |
 
 Database, Airflow and Grafana passwords are generated automatically. Run `make setup` again any time to change a value; it keeps the others.
 
 | URL | What |
 |---|---|
-| http://localhost:3000 | Web app: companies, digests, questions, pipeline status |
+| http://localhost:3000 | Web app (EN/ES): overview, news board, company digests, questions, reports, pipeline status |
+| http://localhost:3000/studio | Agent Studio: traces per node, prompt and parameter editor, metrics. Password `ADMIN_PASSWORD` in `.env` |
 | http://localhost:8000/docs | API (OpenAPI) |
 | http://localhost:8080 | Airflow. User `admin`, password `AIRFLOW_ADMIN_PASSWORD` in `.env` |
 | http://localhost:3001 | Grafana. User `admin`, password `GRAFANA_ADMIN_PASSWORD` in `.env` |
@@ -97,17 +99,32 @@ The `transform_silver` and `enrich_gold` DAGs run when the previous step publish
 router -> retrieve -> summarize -> verify_citations --(bad citation, 1 retry)--> summarize
 ```
 
-- **router**: deterministic and driven by the ontology. It finds the company, topic and period ("today", "last 3 days"…). A plain company question becomes a `company_digest`; anything more specific becomes a `free_question`.
-- **retrieve**: digests use SQL over `gold`. Free questions use pgvector similarity plus ontology filters. Both widen to 30 days when nothing matches.
-- **summarize**: structured output (overview, bullets grouped by topic, each citing article numbers) from OpenAI, Anthropic or Gemini, chosen by `LLM_PROVIDER`. With `none` it builds an extractive digest from the headlines. The prompt is versioned in `backend/src/newstracker/agent/prompts/`.
+- **router**: deterministic and driven by the ontology. It finds the company, topic and period ("today", "last 3 days"…), in English or Spanish. A plain company question becomes a `company_digest`; anything more specific becomes a `free_question`.
+- **retrieve**: digests use SQL over `gold`. Free questions use pgvector similarity plus ontology filters. Both widen to 30 days when nothing matches. **Relevance gate:** a free question with no company and no topic needs a stored article with similarity ≥ 0.65, otherwise it is answered as `out_of_scope` without calling the LLM ("what about me" no longer cites random articles).
+- **summarize**: structured output (overview, bullets grouped by topic, each citing article numbers) from OpenAI, Anthropic or Gemini, chosen by `LLM_PROVIDER`. With `none` it builds an extractive digest from the headlines. The answer follows the UI language (`lang: en|es`). Gemini runs with thinking off (22.9 s -> ~1-4 s per digest). The prompt and the parameters are versioned in the database (see Agent Studio); `agent/prompts/summarize_v1.md` is only the v1 seed.
 - **verify_citations**: every bullet must cite an article that was actually retrieved. If one does not, summarize runs once more with the error; anything still unsupported is dropped.
 - **Tone** of the answer is computed from the stored per-article tones (positive, neutral, negative or mixed), so it is comparable across providers.
 
 API: `POST /api/ask`, and `POST /api/ask/stream` (server-sent events, one per graph node). Also companies, articles, timeline and `/api/status`.
 
-### 5. Frontend and observability
+### 5. Relevance rule ([ADR 0009](docs/adr/0009-relevance-rule.md))
 
-- **Next.js** app: companies with tone bars, a company page (streamed digest, 30-day tone timeline, articles), free questions with citations, and pipeline status (credits, runs, optimizer state).
+Live data showed `q` (full-text search) returned articles that only mention a company in passing, and a single mention in a long description created a link. Now:
+- high-volume groups search titles only (`qInTitle`), low-volume groups title + description + keywords (`qInMeta`);
+- an article links to a company if the title names it, or if the first 300 characters of the description name it with a strong term plus a second mention or a ticker; ambiguous words (Alphabet, Lilly, Linde…) only count next to another term;
+- every group gets page 1 in a run before any group gets page 2;
+- `make relink` re-applies the rule to stored data (0 credits): 315 false links removed on the live dataset.
+
+### 6. Agent Studio ([ADR 0011](docs/adr/0011-agent-studio.md))
+
+`/studio`, behind `ADMIN_PASSWORD`, makes the agent inspectable and tunable without rebuilding:
+- **Runs:** every question is stored as `agent.run` with one `agent.span` per node execution (inputs, outputs, the exact prompt, the raw model response, tokens, latency, estimated cost). The run page shows the node graph, a timeline waterfall and a node inspector, including the relevance gate.
+- **Prompts & parameters:** the summarize prompt and the agent parameters (model, temperature, relevance threshold, retrieval limits) are immutable versions in the database. Edit, see the diff, **Try it** (draft and active answers side by side), **Publish** (only after a successful try; applies to the next question, no restart) and **Roll back**. Every change is in the audit log and every run records the versions it used.
+- **Metrics:** p50/p95 per node, out-of-scope and retry rates, tokens and cost per day, and a comparison per prompt/parameter version.
+
+### 7. Frontend and observability
+
+- **Next.js** app in Felix's visual identity ([ADR 0010](docs/adr/0010-frontend-design-system.md)), English and Spanish (toggle, instant), desktop and mobile: an overview (KPIs, 14-day volume, tone by company, story of the moment), a news board (kanban by tone or topic), company pages (digest in the UI language, 30-day timeline, articles), free questions with citations and a link to their trace, reports (articles, tone or credits by day, company or topic, CSV export) and pipeline status. Motion follows one set of primitives (blur route transitions, staggered entry, growing bars) and respects reduced motion.
 - **Logs:** every service logs JSON to stdout. **Vector** ships it to **Loki**.
 - **Grafana** has a provisioned dashboard: credits today, API errors, requests per hour, new articles per run, agent latency, errors per service and searchable logs.
 
@@ -137,6 +154,9 @@ The work followed a written, agent-friendly workflow. Every stage left an artifa
 | Local embeddings | No key needed, provider can change without re-indexing | ~65 MB model in the images |
 | Extractive mode without an LLM key | Anyone can run and evaluate the app | Less fluent than an LLM summary |
 | Synthetic demo dataset | The free plan has a 12-hour delay; reviewers need data immediately | Clearly labelled as synthetic, never mixed with real sources |
+| Stricter relevance rule (title or strong lede mention) | Gold only holds articles that are about the company; credits go to relevant news | Articles that name the company only deep in the body are missed |
+| In-app Agent Studio instead of Langfuse/LangSmith | No extra service or SaaS; traces, prompts and metrics live next to the data | A smaller feature set than dedicated tools |
+| Versioned prompts/parameters in Postgres | Change behaviour without a rebuild; every answer is attributable to a version | Publishing a bad prompt is possible, so publish requires a successful try |
 
 **Brand assets:** the UI uses Felix's visual identity (ADR 0010). The Plain and Saans fonts belong to Felix and load from Felix's CDN at runtime; they are not stored in this repo. The wordmark in `frontend/public/felix-logo.svg` and the favicon come from felixpago.com.
 
