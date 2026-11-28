@@ -53,6 +53,12 @@ def ingest() -> None:
     settings = _bootstrap("ingest")
     log = get_logger()
     if settings.newsdata_api_key is None:
+        from newstracker.db import transaction
+        from newstracker.ingest import repository as repo
+
+        with transaction() as conn:  # visible in /status and Grafana, not silently ignored
+            run_id = repo.start_run(conn)
+            repo.finish_run(conn, run_id, "skipped", 0, 0, 0, "NEWSDATA_API_KEY not set (demo mode)")
         log.warning("ingest.no_api_key", hint="set NEWSDATA_API_KEY with `make setup`; demo mode only")
         typer.echo("NEWSDATA_API_KEY is not set: ingestion skipped (demo mode). Run `make setup` to add it.")
         return

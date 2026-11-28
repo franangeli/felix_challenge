@@ -17,6 +17,11 @@ dependencies = [
     "tenacity>=9.2.1",
     "vadersentiment>=3.3.2",
     "fastembed>=0.9.1",
+]
+
+[project.optional-dependencies]
+# Agent + HTTP API. Not installed in the Airflow image: the pipeline does not need them (smaller image).
+api = [
     "fastapi>=0.165.0",
     "uvicorn[standard]>=0.54.0",
     "langgraph>=1.2.24",
