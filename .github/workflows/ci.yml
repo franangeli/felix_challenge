@@ -1,0 +1,43 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: pgvector/pgvector:pg17
+        env:
+          POSTGRES_USER: newstracker
+          POSTGRES_PASSWORD: newstracker
+          POSTGRES_DB: newstracker
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U newstracker" --health-interval 5s --health-timeout 5s --health-retries 20
+    env:
+      DATABASE_URL: postgresql+psycopg://newstracker:newstracker@localhost:5432/newstracker
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v4
+      - run: uv sync --frozen
+      - name: Lint
+        run: uv run ruff check . && uv run ruff format --check .
+      - name: Test
+        run: uv run pytest -q
+
+  setup-script:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Non-interactive setup writes a valid .env
+        run: |
+          NONINTERACTIVE=1 bash scripts/setup.sh
+          grep -q '^POLL_INTERVAL_MINUTES=15$' .env
+          ! grep -qE '^[A-Z_]+=__generate__' .env
