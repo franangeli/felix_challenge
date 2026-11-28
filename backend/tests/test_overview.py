@@ -2,7 +2,14 @@ from datetime import date
 
 import pytest
 
-from newstracker.api.overview import board_columns, dedupe_feed, delta, fill_days, pick_highlight
+from newstracker.api.overview import (
+    board_columns,
+    dedupe_feed,
+    delta,
+    fill_days,
+    pick_highlight,
+    report_summary,
+)
 
 
 @pytest.mark.parametrize(
@@ -89,3 +96,20 @@ def test_board_columns_by_tone_and_topic():
     }
     assert topic == {"earnings": 1, "markets": 1, "regulation": 1, "other": 1}
     assert len(board_columns(rows * 1, "tone", [], 0)[0]["articles"]) == 0
+
+
+def test_report_summary_sum_and_weighted_tone():
+    rows = [{"key": "a", "label": "A", "value": 4, "n": 4}, {"key": "b", "label": "B", "value": 6, "n": 6}]
+    assert report_summary(rows, "articles") == {
+        "total": 10,
+        "highest": {"key": "b", "label": "B", "value": 6},
+    }
+    tone = [
+        {"key": "a", "label": "A", "value": 0.5, "n": 1},
+        {"key": "b", "label": "B", "value": -0.1, "n": 3},
+    ]
+    assert (
+        report_summary(tone, "tone")["total"] == 0.05
+        and report_summary(tone, "tone")["highest"]["key"] == "a"
+    )
+    assert report_summary([], "tone") == {"total": None, "highest": None}

@@ -2,7 +2,7 @@
 
 - Spec: specs/frontend-redesign.md (R5)
 - Blocked by: 16
-- Status: todo
+- Status: done
 
 ## Slice
 `/reports` lets the user pick metric (articles, tone, credits) and grouping (day, company, topic), see animated bars, the numbers table, and export a CSV.

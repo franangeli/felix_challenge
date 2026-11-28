@@ -200,6 +200,22 @@ export const en = {
     empty: "Nothing here",
     open: "Open article",
   },
+  reports: {
+    title: "Reports",
+    subtitle: "Pick a measure and a grouping. The address keeps your choice so you can share it.",
+    metrics: { articles: "Articles", tone: "Average tone", credits: "Credits spent" },
+    groups: { day: "By day", company: "By company", topic: "By topic" },
+    total: "Total",
+    average: "Average",
+    highest: "Highest",
+    numbers: "The numbers",
+    share: "Share",
+    articlesCol: "Articles",
+    export: "Export CSV",
+    creditsTopic: "Credits are spent per query group, not per topic.",
+    empty: "No data for this period.",
+    period: "Last {n} days",
+  },
 };
 
 export type Dictionary = typeof en;

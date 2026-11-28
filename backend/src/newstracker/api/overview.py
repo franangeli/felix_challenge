@@ -287,3 +287,77 @@ def build_board(conn: Connection, company: str | None, days: int, group: str) ->
         "total": len(dedupe_feed(rows, limit=10_000)),
         "columns": columns,
     }
+
+
+REPORT_METRICS = ("articles", "tone", "credits")
+REPORT_GROUPS = ("day", "company", "topic")
+
+
+def report_summary(rows: list[dict[str, Any]], metric: str) -> dict[str, Any]:
+    """Total (sum for counts, article-weighted mean for tone) and the highest row."""
+    if not rows:
+        return {"total": None, "highest": None}
+    if metric == "tone":
+        weight = sum(r.get("n") or 0 for r in rows)
+        total = (
+            round(sum((r["value"] or 0) * (r.get("n") or 0) for r in rows) / weight, 3) if weight else None
+        )
+    else:
+        total = sum(r["value"] or 0 for r in rows)
+    top = max(rows, key=lambda r: r["value"] if r["value"] is not None else float("-inf"))
+    return {"total": total, "highest": {"key": top["key"], "label": top["label"], "value": top["value"]}}
+
+
+def build_report(conn: Connection, metric: str, group: str, days: int) -> dict[str, Any]:
+    if metric == "credits" and group == "topic":
+        raise ValueError("credits are spent per query group, not per topic; group by day or company")
+    onto = load_ontology()
+    names = {c.slug: c.name for c in onto.companies}
+    topic_names = {t.slug: t.name for t in onto.topics} | {"other": "Other"}
+    p = {"days": days}
+    if metric == "credits":
+        key = "(called_at AT TIME ZONE 'UTC')::date" if group == "day" else "query_group"
+        rows = _all(
+            conn,
+            f"""SELECT {key} AS key, sum(credits) AS value, count(*) AS n FROM ops.credit_ledger
+                WHERE called_at >= now() - make_interval(days => :days) GROUP BY 1 ORDER BY 1""",
+            **p,
+        )
+        for r in rows:
+            if group == "company":
+                members = [c.name for c in onto.companies_in_group(r["key"])]
+                r["label"] = " + ".join(members) or r["key"]
+            r["value"] = int(r["value"] or 0)
+    else:
+        agg = "count(DISTINCT f.article_id)" if metric == "articles" else "avg(f.tone_score)"
+        if group == "day":
+            frm, key = "gold.article_fact f", "(f.pub_date AT TIME ZONE 'UTC')::date"
+        elif group == "company":
+            frm, key = "gold.article_fact f JOIN ontology.company c ON c.id = f.company_id", "c.slug"
+        else:
+            frm, key = "gold.article_fact f, unnest(f.topics) t", "t"
+        rows = _all(
+            conn,
+            f"""SELECT {key} AS key, {agg} AS value, count(DISTINCT f.article_id) AS n FROM {frm}
+                WHERE f.pub_date >= now() - make_interval(days => :days) GROUP BY 1 ORDER BY 1""",
+            **p,
+        )
+        for r in rows:
+            r["value"] = (
+                round(float(r["value"]), 3) if metric == "tone" and r["value"] is not None else r["value"]
+            )
+    for r in rows:
+        if isinstance(r["key"], date):
+            r["key"] = r["key"].isoformat()
+        r.setdefault(
+            "label",
+            names.get(r["key"])
+            if group == "company"
+            else topic_names.get(r["key"], r["key"])
+            if group == "topic"
+            else r["key"],
+        )
+        r["n"] = int(r.get("n") or 0)
+    if group != "day":
+        rows.sort(key=lambda r: -(r["value"] or 0))
+    return {"metric": metric, "group": group, "days": days, "rows": rows, **report_summary(rows, metric)}

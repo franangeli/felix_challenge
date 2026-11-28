@@ -18,7 +18,7 @@ export function BottomNav() {
       style={{ paddingBottom: "max(0.375rem, env(safe-area-inset-bottom))" }}
     >
       <ul className="flex">
-        {NAV.map((item) => {
+        {NAV.filter((item) => item.mobileBar !== false).map((item) => {
           const active = isActive(pathname, item.href);
           const Icon = item.icon;
           return (

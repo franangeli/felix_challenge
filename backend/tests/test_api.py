@@ -100,3 +100,13 @@ def test_articles_board(client):
     assert t["columns"][-1]["key"] == "other"
     assert all(a["company_slug"] == "amazon" for c in t["columns"] for a in c["articles"])
     assert client.get("/api/articles", params={"group": "bad"}).status_code == 422
+
+
+@requires_db
+def test_reports(client):
+    r = client.get("/api/reports", params={"metric": "articles", "group": "company", "days": 30}).json()
+    assert r["total"] == sum(x["value"] for x in r["rows"]) and r["rows"][0]["value"] == r["highest"]["value"]
+    t = client.get("/api/reports", params={"metric": "tone", "group": "topic", "days": 30}).json()
+    assert all(-1 <= x["value"] <= 1 for x in t["rows"])
+    assert client.get("/api/reports", params={"metric": "credits", "group": "topic"}).status_code == 422
+    assert client.get("/api/reports", params={"metric": "credits", "group": "day"}).status_code == 200
