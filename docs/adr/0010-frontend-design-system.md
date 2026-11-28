@@ -1,6 +1,6 @@
 # 0010. Frontend design system: Felix identity, motion, EN/ES
 
-- Status: proposed
+- Status: accepted
 - Date: 2026-11-28
 
 ## Context

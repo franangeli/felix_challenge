@@ -2,7 +2,7 @@
 
 - Intent: intent/frontend-redesign.md
 - ADRs: 0010
-- Status: draft
+- Status: accepted
 
 ## Requirements
 

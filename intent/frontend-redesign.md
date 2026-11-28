@@ -1,7 +1,7 @@
 # Intent: Frontend redesign (Felix identity, smooth motion, new views, EN/ES, mobile)
 
 - Author: Francesco (owner), drafted with Claude via /grill-me
-- Status: proposed
+- Status: accepted (2026-11-28)
 - Date: 2026-11-28
 
 ## Problem
