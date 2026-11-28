@@ -77,7 +77,8 @@ def run_ingestion(
     for group in plan.order:
         if budget <= 0:
             break
-        query = onto.query_groups[group].query
+        query_group = onto.query_groups[group]
+        query = query_group.query
         page_token: str | None = None
         page_no = 1
         group_new = group_credits = 0
@@ -85,7 +86,7 @@ def run_ingestion(
             watermark = repo.group_watermark(conn, group)
         while budget > 0:
             try:
-                page = client.latest(query, page=page_token)
+                page = client.latest(query, page=page_token, field=query_group.field)
             except RateLimitedError as exc:
                 _ledger_error(engine, run_id, group, page_no, exc)
                 summary.requests += 1

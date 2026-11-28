@@ -1,7 +1,9 @@
 # Lightweight ontology (ADR 0003). Versioned: changes go through PR review.
 #
-# query_groups: one NewsData request each. q <= 100 chars (free plan), OR-joined, exact phrases quoted.
+# query_groups: one NewsData request each. Query <= 100 chars (free plan), OR-joined, exact phrases quoted.
 #   volume=high -> one company per group; volume=low -> companies share a request (ADR 0004).
+#   field: title (qInTitle) or meta (qInMeta: title, description, keywords). Default from volume:
+#   high -> title, low -> meta (ADR 0009). Never full text. Use unambiguous forms ("Alphabet Inc").
 # Entity resolution terms per company (word-boundary; short all-caps terms are case-sensitive). ADR 0009:
 #   strong:     unambiguous names + every ticker. Can link from the description lede.
 #   aliases:    products and people. Link from the title only.
@@ -12,13 +14,13 @@
 query_groups:
   nvidia:      {volume: high, query: 'Nvidia OR NVDA OR "Jensen Huang"'}
   berkshire:   {volume: high, query: '"Berkshire Hathaway" OR "Warren Buffett" OR "Greg Abel"'}
-  alphabet:    {volume: high, query: 'Alphabet OR Google OR GOOGL OR "Sundar Pichai"'}
+  alphabet:    {volume: high, query: '"Alphabet Inc" OR Google OR GOOGL OR "Sundar Pichai"'}
   eli_lilly:   {volume: high, query: '"Eli Lilly" OR Mounjaro OR Zepbound OR LLY'}
   amazon:      {volume: high, query: '"Amazon.com" OR AWS OR "Andy Jassy" OR "Amazon shares" OR "Amazon stock"'}
   walmart:     {volume: high, query: 'Walmart OR WMT'}
   exxon:       {volume: high, query: 'ExxonMobil OR "Exxon Mobil" OR Exxon'}
-  energy_industrials: {volume: low, query: '"GE Aerospace" OR "NextEra Energy" OR "NextEra"'}
-  materials_reits:    {volume: low, query: '"Linde plc" OR "Linde" OR Welltower'}
+  energy_industrials: {volume: low, query: '"GE Aerospace" OR "General Electric" OR "NextEra Energy"'}
+  materials_reits:    {volume: low, query: '"Linde plc" OR Welltower'}
 
 companies:
   - slug: nvidia

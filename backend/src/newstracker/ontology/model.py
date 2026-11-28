@@ -9,13 +9,23 @@ from typing import Literal
 import yaml
 from pydantic import BaseModel, Field, model_validator
 
-MAX_QUERY_CHARS = 100  # NewsData free plan limit on `q`
+MAX_QUERY_CHARS = 100  # NewsData free plan limit on qInTitle / qInMeta
+
+SearchField = Literal["title", "meta"]
 
 
 class QueryGroup(BaseModel):
     slug: str
     volume: Literal["high", "low"]
     query: str = Field(max_length=MAX_QUERY_CHARS)
+    # ADR 0009: high-volume groups search titles only; low-volume groups title + description + keywords.
+    field: SearchField | None = None
+
+    @model_validator(mode="after")
+    def _default_field(self) -> QueryGroup:
+        if self.field is None:
+            self.field = "title" if self.volume == "high" else "meta"
+        return self
 
 
 class Company(BaseModel):
