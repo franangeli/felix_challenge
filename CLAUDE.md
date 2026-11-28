@@ -1,6 +1,6 @@
 # felix_challenge
 
-Take-home: Company News Tracker (collect news for 12 tickers from NewsData.io free plan, store, answer "what has the news said about X?"). Stack not decided: fill the TODOs once it is. Diagrams: `docs/diagrams/`.
+Take-home: Company News Tracker (collect news for 12 tickers from NewsData.io free plan, store, answer "what has the news said about X?"). Stack: Python 3.12 package `backend/` (newstracker), Airflow DAGs `airflow/`, Next.js `frontend/`, Postgres+pgvector, docker compose. See `README.md`; diagrams in `docs/diagrams/`.
 
 ## Workflow: three stages
 Sources: Anthropic AI-native SDLC playbook + Collective AI "agentic development loop". Details: `docs/sdlc.md`.
@@ -19,10 +19,12 @@ Sources: Anthropic AI-native SDLC playbook + Collective AI "agentic development 
 
 No code before an accepted plan, except trivial fixes.
 
-## Commands (TODO: replace stubs in Makefile)
-- Build: `make build`
-- Test: `make test`
-- Lint: `make lint`
+## Commands
+- Run stack: `make up` (then `make demo` for data), status: `make doctor`
+- Backend test: `make test` (Docker, isolated `newstracker_test` DB) or `cd backend && uv run pytest`
+- Backend lint: `make lint` (ruff check + format check)
+- Frontend: `cd frontend && npx tsc --noEmit && npm run lint && npm run build`
+- Images: `make build`
 
 ## Verifying your work
 Run build, test and lint before reporting done. Paste the output.
@@ -33,7 +35,7 @@ Trust the gate, not the agent's report that it works.
 ## Standards that execute
 Prefer a rule a tool enforces over a sentence in this file. Order: deterministic gate first (hook, lint, type check, CI), judgment second (reviewer agents).
 - Local hooks can be skipped (`--no-verify`), so anything that must hold also runs in CI. A hook is fast feedback, not a control.
-- TODO once the stack is chosen: lint/format/type config, pre-commit hooks, CI workflow.
+- CI (`.github/workflows/ci.yml`): ruff + pytest against Postgres, non-interactive setup check.
 - When adding a rule, give it a short slug and a violation message that names its own rule and fix.
 
 ## Conventions
@@ -43,7 +45,9 @@ Prefer a rule a tool enforces over a sentence in this file. Order: deterministic
 - Small commits, descriptive messages. No Co-Authored-By trailers.
 - Install must stay friendly (ADR 0008): every new env var goes into `env.example`, `make setup` and the settings model.
 - Never hardcode the poll interval (ADR 0007).
-- TODO: language/framework, formatting, naming, folder layout.
+- Business logic lives in `newstracker`; DAGs only call its CLI. Pure functions for optimizer/incremental/entity logic, DB access in `repository.py`-style modules.
+- Logs: structlog JSON events named `area.action` (e.g. `ingest.plan`). Never log keys.
+- Images stay light: agent/API deps only in the `api` extra; Airflow image installs the pipeline only.
 
 ## Never
 - Commit secrets or `.env*`. `docs/challenge_mail.txt` is gitignored, keep it that way.

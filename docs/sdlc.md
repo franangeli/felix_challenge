@@ -4,9 +4,9 @@ Sources:
 - Anthropic, [The AI-native SDLC playbook](https://claude.com/blog/the-ai-native-sdlc-playbook) (Aug 2026): each stage commits an artifact the next one reads; the agent may act up to the production gate and cannot pass it.
 - Collective AI, [Engineering the agentic development loop](https://www.collectiveai.io/blog/engineering-the-agentic-development-loop/) (Aug 2026): with code cheap, the bottleneck is defining what to build and verifying it. Make the standard executable, not just well written.
 
-![Loop de trabajo](diagrams/loop.svg)
+![Working loop](diagrams/loop.svg)
 
-![Arquitectura](diagrams/architecture.svg)
+![Architecture](diagrams/architecture.svg)
 
 ## Three stages
 
