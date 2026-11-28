@@ -104,3 +104,39 @@ def test_never_polled_group_goes_first():
 def test_yield_ewma_ignores_failed_calls():
     assert update_yield(4.0, 0, 0) == 4.0
     assert update_yield(4.0, 10, 1) == pytest.approx(5.8)
+
+
+def _spread(order, budget, can_page):
+    from newstracker.ingest.optimizer import GroupProgress, next_group
+
+    progress = {g: GroupProgress() for g in order}
+    calls = []
+    while budget and (g := next_group(order, progress)):
+        p = progress[g]
+        calls.append((g, p.pages + 1))
+        p.pages += 1
+        p.can_page = can_page
+        budget -= 1
+    return calls
+
+
+def test_spread_one_page_per_group_first():
+    order = [f"g{i}" for i in range(9)]
+    calls = _spread(order, 4, can_page=True)
+    assert calls == [("g0", 1), ("g1", 1), ("g2", 1), ("g3", 1)]
+
+
+def test_spread_pages_only_after_every_group_had_a_turn():
+    # every group gets page 1 first; extra budget then follows priority order (a keeps paging)
+    assert _spread(["a", "b"], 4, can_page=True) == [("a", 1), ("b", 1), ("a", 2), ("a", 3)]
+
+
+def test_spread_stops_when_nothing_to_page():
+    assert _spread(["a", "b"], 10, can_page=False) == [("a", 1), ("b", 1)]
+
+
+def test_spread_skips_done_groups():
+    from newstracker.ingest.optimizer import GroupProgress, next_group
+
+    progress = {"a": GroupProgress(done=True), "b": GroupProgress()}
+    assert next_group(["a", "b"], progress) == "b"

@@ -100,6 +100,28 @@ def plan_run(now: datetime, cfg: BudgetConfig, stats: LedgerStats, states: list[
     return RunPlan(max_requests=n, order=[s.slug for s in order], reason=reason)
 
 
+@dataclass
+class GroupProgress:
+    """Requests made for one group within the current run."""
+
+    pages: int = 0
+    can_page: bool = False  # last page said there is more new news
+    done: bool = False  # failed or finished; no more requests this run
+
+
+def next_group(order: list[str], progress: dict[str, GroupProgress]) -> str | None:
+    """Spread the run budget (ADR 0009): every group gets page 1 before any group gets page 2."""
+    for g in order:
+        p = progress[g]
+        if not p.done and p.pages == 0:
+            return g
+    for g in order:
+        p = progress[g]
+        if not p.done and p.can_page:
+            return g
+    return None
+
+
 def update_yield(old: float, new_articles: int, credits: int) -> float:
     if credits <= 0:
         return old

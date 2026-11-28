@@ -2,7 +2,7 @@
 
 - Spec: specs/relevance-rule.md (R4)
 - Blocked by: none
-- Status: todo
+- Status: done
 
 ## Slice
 A run with a small budget spreads requests across due groups instead of paging the top group.
