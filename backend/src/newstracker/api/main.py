@@ -16,7 +16,7 @@ from sqlalchemy import text
 from newstracker import __version__
 from newstracker.agent.schemas import AskRequest, AskResponse
 from newstracker.agent.service import NewsAgent
-from newstracker.api.overview import build_board, build_overview
+from newstracker.api.overview import build_board, build_overview, build_report
 from newstracker.api.studio import public as studio_public
 from newstracker.api.studio import router as studio_router
 from newstracker.config import get_settings
@@ -198,6 +198,20 @@ def articles_board(
     """News board: stored articles as columns by tone or by topic, newest first, syndicated copies collapsed."""
     with get_engine().connect() as conn:
         return build_board(conn, company, days, group)
+
+
+@app.get("/api/reports", tags=["companies"])
+def reports(
+    metric: Literal["articles", "tone", "credits"] = "articles",
+    group: Literal["day", "company", "topic"] = "day",
+    days: int = Query(30, ge=1, le=90),
+) -> dict[str, Any]:
+    """Report rows for one metric grouped by day, company or topic, with total and highest value."""
+    try:
+        with get_engine().connect() as conn:
+            return build_report(conn, metric, group, days)
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from exc
 
 
 @app.get("/api/status", tags=["ops"])

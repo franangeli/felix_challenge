@@ -1,4 +1,4 @@
-import { Activity, Columns3, LayoutGrid, MessageCircleQuestion, Workflow, type LucideIcon } from "lucide-react";
+import { Activity, BarChart3, Columns3, LayoutGrid, MessageCircleQuestion, Workflow, type LucideIcon } from "lucide-react";
 import type { Dictionary } from "@/i18n";
 
 export type NavKey = keyof Pick<Dictionary["nav"], "overview" | "board" | "ask" | "reports" | "status" | "studio">;
@@ -7,15 +7,16 @@ export interface NavItem {
   key: NavKey;
   href: string;
   icon: LucideIcon;
+  mobileBar?: boolean; // false = only in the mobile drawer (the bottom bar fits five)
 }
 
-// Reports joins this list with its page (ticket 19).
 export const NAV: NavItem[] = [
   { key: "overview", href: "/", icon: LayoutGrid },
   { key: "board", href: "/board", icon: Columns3 },
   { key: "ask", href: "/ask", icon: MessageCircleQuestion },
+  { key: "reports", href: "/reports", icon: BarChart3 },
   { key: "status", href: "/status", icon: Activity },
-  { key: "studio", href: "/studio", icon: Workflow },
+  { key: "studio", href: "/studio", icon: Workflow, mobileBar: false },
 ];
 
 export function isActive(pathname: string, href: string): boolean {

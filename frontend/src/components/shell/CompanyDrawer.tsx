@@ -6,7 +6,7 @@ import { X } from "lucide-react";
 import { useEffect } from "react";
 import { useI18n } from "@/i18n/client";
 import { EASE_FELIX } from "@/components/motion";
-import type { ShellCompany } from "./nav";
+import { NAV, type ShellCompany } from "./nav";
 import { TickerBadge } from "./TickerBadge";
 
 /** Mobile companies list: slides in from the left over a dimmed backdrop. */
@@ -46,6 +46,16 @@ export function CompanyDrawer({ open, onClose, companies }: { open: boolean; onC
                 <X size={18} />
               </button>
             </div>
+            {NAV.filter((n) => n.mobileBar === false).map((n) => (
+              <Link
+                key={n.key}
+                href={n.href}
+                onClick={onClose}
+                className="mb-4 flex min-h-12 items-center gap-3 rounded-[var(--radius-md)] bg-slate px-3 text-sm font-semibold text-lime"
+              >
+                <n.icon size={18} /> {t.nav[n.key]}
+              </Link>
+            ))}
             <div className="space-y-1 overflow-y-auto">
               {companies.map((c) => (
                 <Link
