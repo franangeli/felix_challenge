@@ -11,6 +11,9 @@ from newstracker.enrich.embeddings import Embedder, to_pgvector
 
 DIGEST_LIMIT = 40
 SEMANTIC_LIMIT = 20
+# Below this, the closest article is unrelated (measured 2026-11-28 with bge-small: off-topic
+# questions top out at 0.615, real ones without a company name start at 0.684).
+RELEVANCE_MIN = 0.65
 FALLBACK_DAYS = 30
 
 _COLUMNS = """v.article_id, v.company_name, v.title, v.description, v.link, v.source_name, v.pub_date,

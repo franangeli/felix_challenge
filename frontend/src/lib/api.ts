@@ -49,7 +49,7 @@ export interface Citation extends ArticleRow {
 
 export interface AskResponse {
   question: string;
-  route: "company_digest" | "free_question";
+  route: "company_digest" | "free_question" | "out_of_scope";
   companies: string[];
   topics: string[];
   period_days: number;

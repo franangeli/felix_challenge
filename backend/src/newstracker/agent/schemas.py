@@ -8,7 +8,7 @@ from typing import Literal
 from pydantic import BaseModel, Field
 
 ToneLabel = Literal["positive", "neutral", "negative", "mixed"]
-Route = Literal["company_digest", "free_question"]
+Route = Literal["company_digest", "free_question", "out_of_scope"]
 
 
 class Article(BaseModel):

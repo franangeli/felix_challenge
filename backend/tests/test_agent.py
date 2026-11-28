@@ -87,3 +87,52 @@ def test_good_citations_need_no_retry(monkeypatch):
     graph = build_graph(None, load_ontology(), lambda: None, fake_llm, "fake", "fake-1")
     graph.invoke({"question": "news on AMZN"})
     assert len(calls) == 1
+
+
+def _semantic_graph(monkeypatch, similarity):
+    from newstracker.agent import retrieval
+
+    hits = [art(i).model_copy(update={"similarity": similarity}) for i in (1, 2)]
+    monkeypatch.setattr(retrieval, "retrieve_semantic", lambda *a, **k: hits)
+    calls = []
+
+    def fake_llm(prompt):
+        calls.append(prompt)
+        return LLMResult(
+            Digest(
+                overview="o", bullets=[Bullet(topic="other", text="x", citations=[1])], tone_rationale="r"
+            ),
+            None,
+            None,
+            1,
+        )
+
+    graph = build_graph(None, load_ontology(), lambda: None, fake_llm, "fake", "fake-1")
+    return graph, calls
+
+
+def test_off_topic_question_is_rejected_without_llm(monkeypatch):
+    """Bug: 'what about me' summarized unrelated Amazon articles after a 20 s LLM call."""
+    graph, calls = _semantic_graph(monkeypatch, similarity=0.53)
+    for q in ("what about me", "hello there", "who won the world cup"):
+        state = graph.invoke({"question": q})
+        assert state["route"] == "out_of_scope", q
+        assert state["articles"] == [] and state["digest"].bullets == []
+    assert calls == []
+
+
+def test_relevant_free_question_still_answered(monkeypatch):
+    graph, calls = _semantic_graph(monkeypatch, similarity=0.69)
+    state = graph.invoke({"question": "oil prices and energy companies"})
+    assert state["route"] == "free_question" and len(calls) == 1
+
+
+def test_gemini_thinking_disabled(monkeypatch):
+    """Gemini 2.5 thinking took ~20 s and ~4k tokens per answer; the digest does not need it."""
+    from newstracker.agent.providers import build_chat_model
+    from newstracker.config import Settings
+
+    monkeypatch.setenv("LLM_PROVIDER", "google")
+    monkeypatch.setenv("GOOGLE_API_KEY", "test-key")
+    model = build_chat_model(Settings())
+    assert model.thinking_budget == 0

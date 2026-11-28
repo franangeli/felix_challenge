@@ -36,7 +36,11 @@ def build_chat_model(settings: Settings):
     if provider == "google":
         from langchain_google_genai import ChatGoogleGenerativeAI
 
-        return ChatGoogleGenerativeAI(model=model, google_api_key=key, temperature=0, max_retries=2)
+        # Gemini 2.5 "thinks" by default: ~4k hidden tokens and ~20 s per digest. A cited summary of
+        # given articles does not need it (measured: 22.9 s -> 1.2 s).
+        return ChatGoogleGenerativeAI(
+            model=model, google_api_key=key, temperature=0, max_retries=2, thinking_budget=0
+        )
     raise ValueError(f"no chat model for provider {provider!r}")
 
 

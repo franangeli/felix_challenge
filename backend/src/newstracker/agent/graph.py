@@ -23,6 +23,14 @@ from newstracker.ontology.model import Ontology
 
 MAX_SUMMARIZE_ATTEMPTS = 2
 
+OUT_OF_SCOPE = Digest(
+    overview="I can only answer about the news stored for the 11 tracked companies (Nvidia, Berkshire "
+    "Hathaway, Alphabet, Eli Lilly, Amazon, Walmart, GE Aerospace, ExxonMobil, NextEra Energy, Linde, "
+    'Welltower). Try: "What has the news said about AMZN?" or "Nvidia export controls this week".',
+    bullets=[],
+    tone_rationale="Question not related to the stored news.",
+)
+
 
 class AgentState(TypedDict, total=False):
     question: str
@@ -85,6 +93,12 @@ def build_graph(
                 if arts:
                     warnings.append("Few matches; widened the search to 30 days and all topics.")
                     days = retrieval.FALLBACK_DAYS
+        # Relevance gate: a question with no company and no topic only goes on if the stored news is
+        # actually close to it; otherwise the nearest (unrelated) articles would be summarized.
+        if state["route"] == "free_question" and not state["companies"] and not state["topics"]:
+            best = max((a.similarity or 0.0 for a in arts), default=0.0)
+            if best < retrieval.RELEVANCE_MIN:
+                return {"articles": [], "days": days, "route": "out_of_scope", "warnings": warnings}
         if not arts:
             warnings.append("No stored articles match this question yet.")
         return {"articles": arts, "days": days, "warnings": warnings}
@@ -92,6 +106,8 @@ def build_graph(
     def summarize(state: AgentState) -> dict[str, Any]:
         arts = state["articles"]
         attempts = state.get("attempts", 0) + 1
+        if state["route"] == "out_of_scope":
+            return {"digest": OUT_OF_SCOPE, "attempts": attempts}
         if not arts:
             return {
                 "digest": Digest(
