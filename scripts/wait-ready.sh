@@ -33,7 +33,7 @@ echo "Company News Tracker is up:"
 p=$(port frontend 3000 || true);        [ -n "$p" ] && echo "  App       http://localhost:$p"
 p=$(port api 8000 || true);             [ -n "$p" ] && echo "  API docs  http://localhost:$p/docs"
 p=$(port airflow 8080 || true); [ -n "$p" ] && echo "  Airflow   http://localhost:$p  (user admin, password = AIRFLOW_ADMIN_PASSWORD in .env)"
-p=$(port grafana 3000 || true);         [ -n "$p" ] && echo "  Grafana   http://localhost:$p"
+p=$(port grafana 3000 || true);         [ -n "$p" ] && echo "  Grafana   http://localhost:$p  (user admin, password = GRAFANA_ADMIN_PASSWORD in .env)"
 p=$(port postgres 5432 || true);        [ -n "$p" ] && echo "  Postgres  localhost:$p"
 echo
 echo "No data yet? Run: make demo"
