@@ -1,0 +1,74 @@
+import pytest
+from sqlalchemy import text
+
+from newstracker.enrich.embeddings import HashEmbedder
+from tests.conftest import requires_db
+
+
+@pytest.fixture
+def client(monkeypatch):
+    from fastapi.testclient import TestClient
+
+    from newstracker import db
+    from newstracker.demo.load import load_demo
+
+    monkeypatch.setenv("LLM_PROVIDER", "none")
+    db.upgrade()
+    engine = db.get_engine()
+    with engine.begin() as conn:
+        conn.execute(text("TRUNCATE bronze.article_raw, bronze.api_response, silver.article CASCADE"))
+    load_demo(engine, HashEmbedder())
+
+    import newstracker.api.main as api
+    from newstracker.agent.service import NewsAgent
+
+    monkeypatch.setattr(
+        api, "_agent", NewsAgent(engine, api.settings, embedder_factory=HashEmbedder, use_llm=False)
+    )
+    return TestClient(api.app)
+
+
+@requires_db
+def test_health_and_companies(client):
+    assert client.get("/api/health").json()["database"] is True
+    companies = client.get("/api/companies").json()
+    assert len(companies) == 11 and all(c["articles"] > 0 for c in companies)
+
+
+@requires_db
+def test_ask_amzn_returns_cited_digest(client):
+    r = client.post("/api/ask", json={"question": "What has the news said about AMZN?"})
+    assert r.status_code == 200
+    body = r.json()
+    assert body["route"] == "company_digest" and body["companies"] == ["amazon"]
+    refs = {c["ref"] for c in body["citations"]}
+    assert body["bullets"] and all(set(b["citations"]) <= refs for b in body["bullets"])
+    assert all(c["company"] == "Amazon" for c in body["citations"])
+    assert not any("rainforest" in (c["title"] or "").lower() for c in body["citations"])
+    assert body["tone"]["label"] in {"positive", "neutral", "negative", "mixed"}
+
+
+@requires_db
+def test_ask_free_question_semantic(client):
+    body = client.post(
+        "/api/ask", json={"question": "What did the news say about Nvidia export controls?"}
+    ).json()
+    assert body["route"] == "free_question" and body["citations"]
+
+
+@requires_db
+def test_stream_emits_nodes_then_result(client):
+    with client.stream("POST", "/api/ask/stream", json={"question": "news on NVDA"}) as r:
+        payload = "".join(r.iter_text())
+    for node in ("router", "retrieve", "summarize", "verify_citations"):
+        assert f'"node": "{node}"' in payload
+    assert "event: result" in payload
+
+
+@requires_db
+def test_company_endpoints_and_unknown_ticker(client):
+    assert client.get("/api/companies/LLY").json()["name"] == "Eli Lilly"
+    assert client.get("/api/companies/LLY/articles").json()
+    assert client.get("/api/companies/LLY/timeline").json()
+    assert client.get("/api/companies/TSLA").status_code == 404
+    assert client.get("/api/status").json()["layers"]["gold"] > 0

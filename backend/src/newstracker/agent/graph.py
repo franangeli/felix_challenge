@@ -1,0 +1,172 @@
+"""The agent graph (ADR 0005).
+
+    router -> retrieve -> summarize -> verify_citations --(bad citations, 1 retry)--> summarize
+                                                       \\-> END
+Each node is a plain function of the state, so it can be unit-tested without the graph.
+"""
+
+from __future__ import annotations
+
+import time
+from typing import Any, TypedDict
+
+from langgraph.graph import END, START, StateGraph
+from sqlalchemy import Engine
+
+from newstracker.agent import retrieval
+from newstracker.agent.providers import SummarizeFn
+from newstracker.agent.router import route_question
+from newstracker.agent.schemas import Article, Bullet, Digest, Usage
+from newstracker.agent.summarize import aggregate_tone, build_prompt, extractive_digest
+from newstracker.enrich.embeddings import Embedder
+from newstracker.ontology.model import Ontology
+
+MAX_SUMMARIZE_ATTEMPTS = 2
+
+
+class AgentState(TypedDict, total=False):
+    question: str
+    route: str
+    companies: list[str]
+    topics: list[str]
+    days: int
+    articles: list[Article]
+    digest: Digest
+    feedback: str
+    attempts: int
+    warnings: list[str]
+    usage: list[Usage]
+
+
+def build_graph(
+    engine: Engine,
+    onto: Ontology,
+    embedder_factory,
+    summarize_fn: SummarizeFn | None,
+    provider: str,
+    model: str,
+):
+    def router(state: AgentState) -> dict[str, Any]:
+        d = route_question(onto, state["question"])
+        warnings = list(state.get("warnings", []))
+        if not d.companies and d.route == "company_digest":
+            warnings.append("No company recognised; searching all companies.")
+        return {
+            "route": d.route,
+            "companies": d.companies,
+            "topics": d.topics,
+            "days": d.days,
+            "attempts": 0,
+            "warnings": warnings,
+            "usage": [],
+        }
+
+    def retrieve(state: AgentState) -> dict[str, Any]:
+        warnings = list(state.get("warnings", []))
+        days = state["days"]
+        if state["route"] == "company_digest":
+            arts = retrieval.retrieve_digest(engine, state["companies"], days, state["topics"])
+            if not arts:
+                arts = retrieval.retrieve_digest(engine, state["companies"], retrieval.FALLBACK_DAYS, [])
+                if arts:
+                    warnings.append(
+                        f"No articles in the last {days} day(s); widened to {retrieval.FALLBACK_DAYS} days."
+                    )
+                    days = retrieval.FALLBACK_DAYS
+        else:
+            embedder: Embedder = embedder_factory()
+            arts = retrieval.retrieve_semantic(
+                engine, embedder, state["question"], state["companies"], days, state["topics"]
+            )
+            if not arts and (state["topics"] or days < retrieval.FALLBACK_DAYS):
+                arts = retrieval.retrieve_semantic(
+                    engine, embedder, state["question"], state["companies"], retrieval.FALLBACK_DAYS, []
+                )
+                if arts:
+                    warnings.append("Few matches; widened the search to 30 days and all topics.")
+                    days = retrieval.FALLBACK_DAYS
+        if not arts:
+            warnings.append("No stored articles match this question yet.")
+        return {"articles": arts, "days": days, "warnings": warnings}
+
+    def summarize(state: AgentState) -> dict[str, Any]:
+        arts = state["articles"]
+        attempts = state.get("attempts", 0) + 1
+        if not arts:
+            return {
+                "digest": Digest(
+                    overview="No stored news matches this question yet. Run `make demo` "
+                    "or wait for the next ingestion run.",
+                    bullets=[],
+                    tone_rationale="No articles.",
+                ),
+                "attempts": attempts,
+            }
+        if summarize_fn is None:
+            start = time.perf_counter()
+            digest = extractive_digest(arts, onto)
+            usage = Usage(
+                node="summarize",
+                provider="none",
+                model="extractive",
+                latency_ms=int((time.perf_counter() - start) * 1000),
+            )
+            return {"digest": digest, "attempts": attempts, "usage": [*state.get("usage", []), usage]}
+        focus = (
+            f"companies: {', '.join(state['companies']) or 'any'}; topics: "
+            f"{', '.join(state['topics']) or 'any'}; last {state['days']} day(s)"
+        )
+        prompt = build_prompt(state["question"], focus, arts, onto, state.get("feedback", ""))
+        result = summarize_fn(prompt)
+        usage = Usage(
+            node="summarize",
+            provider=provider,
+            model=model,
+            input_tokens=result.input_tokens,
+            output_tokens=result.output_tokens,
+            latency_ms=result.latency_ms,
+        )
+        return {"digest": result.digest, "attempts": attempts, "usage": [*state.get("usage", []), usage]}
+
+    def verify_citations(state: AgentState) -> dict[str, Any]:
+        valid = {a.ref for a in state["articles"]}
+        digest = state["digest"]
+        problems = []
+        for i, b in enumerate(digest.bullets, 1):
+            if not b.citations:
+                problems.append(f"bullet {i} has no citation")
+            elif bad := [c for c in b.citations if c not in valid]:
+                problems.append(f"bullet {i} cites unknown article(s) {bad}")
+        if not problems:
+            return {"feedback": ""}
+        if state.get("attempts", 0) < MAX_SUMMARIZE_ATTEMPTS:
+            return {"feedback": "; ".join(problems)}
+        kept = [
+            Bullet(topic=b.topic, text=b.text, citations=[c for c in b.citations if c in valid])
+            for b in digest.bullets
+        ]
+        kept = [b for b in kept if b.citations]
+        warnings = [
+            *state.get("warnings", []),
+            f"Dropped {len(digest.bullets) - len(kept)} unsupported point(s).",
+        ]
+        return {"digest": digest.model_copy(update={"bullets": kept}), "feedback": "", "warnings": warnings}
+
+    def after_verify(state: AgentState) -> str:
+        return "summarize" if state.get("feedback") else END
+
+    g = StateGraph(AgentState)
+    g.add_node("router", router)
+    g.add_node("retrieve", retrieve)
+    g.add_node("summarize", summarize)
+    g.add_node("verify_citations", verify_citations)
+    g.add_edge(START, "router")
+    g.add_edge("router", "retrieve")
+    g.add_edge("retrieve", "summarize")
+    g.add_edge("summarize", "verify_citations")
+    g.add_conditional_edges("verify_citations", after_verify, ["summarize", END])
+    return g.compile()
+
+
+def final_tone(articles: list[Article]):
+    return aggregate_tone(articles)
