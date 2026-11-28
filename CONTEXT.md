@@ -18,4 +18,9 @@ One name per idea. Use these terms in code, tickets, commits and reviews. Add a 
 | Freshness floor | Max time a company can go without being polled, regardless of yield. |
 | Ontology | Companies, tickers, aliases, exclusions and topics in the `ontology` schema (ADR 0003). |
 | Entity resolution | Deciding whether an article really talks about a company, using aliases and exclusions. |
+| Relevance rule | When an article counts as about a company: alias in title, or strong alias plus 2+ mentions or a ticker in description/keywords (ADR 0009). |
+| Strong alias | Unambiguous company name or ticker (Google, GOOGL, ExxonMobil). Can link from the description. |
+| Weak alias | Ambiguous single word (Alphabet, Amazon, Lilly, Linde, Berkshire). Counts only alongside another alias of the same company. |
+| Search field | NewsData parameter a query group searches: `qInTitle` (high volume) or `qInMeta` (low volume). |
+| Re-link | Re-running entity resolution over existing silver and rebuilding gold, without new API calls. |
 | Topic | Fixed category assigned per article (earnings, regulation, product, legal, M&A, ...). |
