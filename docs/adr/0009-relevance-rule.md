@@ -22,3 +22,7 @@ After a day of live ingestion, 70% of fetched articles never mention the company
 - More relevant articles per credit; gold precision rises; digest stops citing tutorials.
 - Some valid articles that mention the company only in the body are no longer fetched (recall traded for precision).
 - The alias list now needs a strong/weak label per term, reviewed in PRs like the rest of the ontology.
+
+## Amendment (2026-11-28): developer how-to sources
+
+Live data showed developer tutorials ("How to reduce your AWS bill") still linking through the title rule. The ontology now lists `excluded_sources` (NewsData `source_id`: devto, dzone, hackernoon, hashnode). Their articles stay in bronze/silver but never link to a company. `make relink` on the live dataset removed 17 links (633 -> 617 linked articles). News sites that cover AWS or Google products still link.

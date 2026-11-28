@@ -119,3 +119,23 @@ def test_normalize_drops_placeholders_and_html():
     assert rec["keywords"] == ["chips"]
     assert rec["newsdata_sentiment"] == "positive"
     assert rec["norm_title"] == "nvidia partners"
+
+
+@pytest.mark.parametrize(
+    "title, source_id",
+    [
+        ("How to reduce your AWS bill: 3 quick wins that break nothing", "devto"),
+        ("Converting Pasted Google Docs and Rich Text to Clean Markdown in Vanilla JS", "devto"),
+        ("Google Cloud Pub/Sub vs. AWS SNS and SQS: One Java API for Both With MultiCloudJ", "dzone"),
+    ],
+)
+def test_developer_tutorial_sources_never_link(title, source_id):
+    """Developer how-to platforms (ontology excluded_sources) name AWS/Google in titles but are not news."""
+    assert resolve_entities(load_ontology(), title, None, None, source_id=source_id) == []
+
+
+def test_same_title_from_a_news_source_still_links():
+    m = resolve_entities(
+        load_ontology(), "AWS Nitro Sandboxes give AI agents a place to run", None, None, "cnbc"
+    )
+    assert [x.company_slug for x in m] == ["amazon"]

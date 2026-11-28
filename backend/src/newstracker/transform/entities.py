@@ -4,6 +4,7 @@
   another strong/alias term of the same company appears in the title, lede or keywords.
 - meta: with no title hit, the description lede + keywords must hold a strong term and either
   2+ mentions or a ticker; links at 0.7.
+Articles from the ontology's excluded_sources (developer how-to platforms) never link.
 Only the lede of the description is read: NewsData sometimes returns whole blog bodies there, where
 passing mentions ("deploy it on AWS or Google Cloud") say nothing about the company.
 """
@@ -53,8 +54,14 @@ def _match(company: Company, title: str, meta: str) -> EntityMatch | None:
 
 
 def resolve_entities(
-    onto: Ontology, title: str | None, description: str | None, keywords: list[str] | None
+    onto: Ontology,
+    title: str | None,
+    description: str | None,
+    keywords: list[str] | None,
+    source_id: str | None = None,
 ) -> list[EntityMatch]:
+    if source_id and source_id in onto.excluded_sources:
+        return []
     lede = (description or "")[:LEDE_CHARS]
     meta = " ; ".join([lede, *(keywords or [])])
     matches = [m for c in onto.companies if (m := _match(c, title or "", meta))]

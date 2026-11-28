@@ -9,6 +9,8 @@
 #   aliases:    products and people. Link from the title only.
 #   weak:       ambiguous single words. Count only next to another term of the same company.
 #   exclusions: veto terms, removed before matching (Amazon rainforest, Lilly Allen).
+# excluded_sources: NewsData source_id of developer how-to platforms. Their articles stay in silver
+#   but never link to a company ("How to reduce your AWS bill" is not news about Amazon).
 # topics: fixed taxonomy; keywords matched in title/description/NewsData keywords.
 
 query_groups:
@@ -116,6 +118,8 @@ companies:
     strong: [Welltower, Welltower Inc, WELL]
     aliases: [WELL Health]
     exclusions: []
+
+excluded_sources: [devto, dzone, hackernoon, hashnode]
 
 topics:
   - {slug: earnings, name: Earnings & guidance, keywords: [earnings, quarterly results, revenue, profit, guidance, EPS, quarter, forecast, outlook, beat estimates, missed estimates]}
