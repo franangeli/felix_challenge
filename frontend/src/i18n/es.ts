@@ -191,4 +191,15 @@ export const es: Dictionary = {
       citations: "citas",
     },
   },
+  board: {
+    title: "Tablero de noticias",
+    subtitle: "Las noticias guardadas en columnas. Cambia entre tono y tema.",
+    byTone: "Por tono",
+    byTopic: "Por tema",
+    all: "Todas",
+    period: { "1": "24 h", "7": "7 días", "30": "30 días" },
+    total: "{n} noticias únicas",
+    empty: "Nada por aquí",
+    open: "Abrir noticia",
+  },
 };

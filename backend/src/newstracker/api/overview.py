@@ -232,3 +232,58 @@ def build_overview(conn: Connection, settings: Settings, now: datetime | None = 
 
 def _round(value: Any) -> float | None:
     return round(float(value), 3) if value is not None else None
+
+
+BOARD_GROUPS = {"tone": ["positive", "neutral", "negative"]}
+BOARD_PER_COLUMN = 30
+
+
+def board_columns(
+    rows: list[dict[str, Any]], group: str, topic_order: list[str], per_column: int
+) -> list[dict[str, Any]]:
+    """Kanban columns: by tone (fixed 3) or by topic (ontology order, an article can sit in several topics).
+
+    Rows come newest first; syndicated copies are collapsed per column.
+    """
+    keys = BOARD_GROUPS["tone"] if group == "tone" else [*topic_order, "other"]
+    buckets: dict[str, list[dict[str, Any]]] = {k: [] for k in keys}
+    for r in rows:
+        targets = [r.get("tone_label") or "neutral"] if group == "tone" else (r.get("topics") or ["other"])
+        for k in targets:
+            if k in buckets:
+                buckets[k].append(r)
+    out = []
+    for k in keys:
+        unique = dedupe_feed(buckets[k], limit=10_000)
+        out.append({"key": k, "count": len(unique), "articles": unique[:per_column]})
+    return out
+
+
+def build_board(conn: Connection, company: str | None, days: int, group: str) -> dict[str, Any]:
+    onto = load_ontology()
+    tickers = {c.slug: c.tickers[0] for c in onto.companies}
+    slug = None
+    if company:
+        c = onto.company_by_ticker(company) or onto.company_by_slug(company)
+        slug = c.slug if c else "__none__"
+    rows = _all(
+        conn,
+        """SELECT article_id, company_slug, title, link, source_name, pub_date, tone_label, tone_score, topics
+           FROM gold.article_view
+           WHERE pub_date >= now() - make_interval(days => :days)
+             AND (CAST(:slug AS text) IS NULL OR company_slug = :slug)
+           ORDER BY pub_date DESC NULLS LAST, article_id
+           LIMIT 2000""",
+        days=days,
+        slug=slug,
+    )
+    for r in rows:
+        r["ticker"] = tickers.get(r["company_slug"])
+    columns = board_columns(rows, group, [t.slug for t in onto.topics], BOARD_PER_COLUMN)
+    return {
+        "group": group,
+        "days": days,
+        "company": company,
+        "total": len(dedupe_feed(rows, limit=10_000)),
+        "columns": columns,
+    }

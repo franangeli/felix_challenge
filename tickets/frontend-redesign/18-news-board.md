@@ -2,7 +2,7 @@
 
 - Spec: specs/frontend-redesign.md (R4)
 - Blocked by: 16
-- Status: todo
+- Status: done
 
 ## Slice
 `/board` shows stored articles as columns by tone or topic with company and period filters, animated, horizontally scrollable on mobile.

@@ -1,4 +1,4 @@
-import { Activity, LayoutGrid, MessageCircleQuestion, Workflow, type LucideIcon } from "lucide-react";
+import { Activity, Columns3, LayoutGrid, MessageCircleQuestion, Workflow, type LucideIcon } from "lucide-react";
 import type { Dictionary } from "@/i18n";
 
 export type NavKey = keyof Pick<Dictionary["nav"], "overview" | "board" | "ask" | "reports" | "status" | "studio">;
@@ -9,9 +9,10 @@ export interface NavItem {
   icon: LucideIcon;
 }
 
-// Board and Reports join this list with their pages (tickets 18, 19).
+// Reports joins this list with its page (ticket 19).
 export const NAV: NavItem[] = [
   { key: "overview", href: "/", icon: LayoutGrid },
+  { key: "board", href: "/board", icon: Columns3 },
   { key: "ask", href: "/ask", icon: MessageCircleQuestion },
   { key: "status", href: "/status", icon: Activity },
   { key: "studio", href: "/studio", icon: Workflow },
