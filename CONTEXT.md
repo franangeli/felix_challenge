@@ -29,3 +29,9 @@ One name per idea. Use these terms in code, tickets, commits and reviews. Add a 
 | News board | Read-only kanban of stored articles, columns by tone or topic (`/board`). |
 | Highlighted story | Most covered company + topic cluster of the last 24 h, shown on the Overview. |
 | Locale | UI language, `en` or `es`, stored in the `lang` cookie; also sets the digest language. |
+| Run | One question answered by the agent, stored in `agent.run` with its route, timings, tokens and config versions (ADR 0011). |
+| Span | One execution of one agent node inside a run (`agent.span`): input, output, prompt, raw response, timing. |
+| Agent Studio | Password-protected `/studio` pages: runs, run detail, prompt/parameter editor, metrics. |
+| Config version | Immutable version of a prompt or of the agent parameters; one is active per name; publish and rollback switch it. |
+| Draft run | A run made by "Try it" with an unpublished config version; flagged `is_draft`. |
+| Relevance gate | Check in `retrieve`: a free question with no company and no topic needs an article with similarity >= `relevance_min`, else the route is `out_of_scope`. |
