@@ -59,6 +59,7 @@ class Usage(BaseModel):
 
 class AskRequest(BaseModel):
     question: str = Field(min_length=2, max_length=500, examples=["What has the news said about AMZN?"])
+    lang: Literal["en", "es"] = Field(default="en", description="Language of the answer (UI locale)")
 
 
 class AskResponse(BaseModel):

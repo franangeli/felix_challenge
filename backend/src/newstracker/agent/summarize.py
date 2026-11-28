@@ -34,9 +34,16 @@ def aggregate_tone(articles: list[Article]) -> ToneSummary | None:
     return ToneSummary(label=label, score=score, positive=pos, neutral=counts.get("neutral", 0), negative=neg)
 
 
+# Descriptions sometimes hold a whole blog post; the lede is enough to summarize and keeps prompts small.
+PROMPT_DESCRIPTION_CHARS = 400
+
+
 def _fmt_article(a: Article) -> str:
     date = a.pub_date.strftime("%Y-%m-%d") if a.pub_date else "unknown date"
-    desc = f" — {a.description}" if a.description else ""
+    text = (a.description or "").strip()
+    if len(text) > PROMPT_DESCRIPTION_CHARS:
+        text = text[:PROMPT_DESCRIPTION_CHARS].rsplit(" ", 1)[0] + "…"
+    desc = f" — {text}" if text else ""
     return (
         f"[{a.ref}] ({date}, {a.source_name or 'unknown source'}, company: {a.company}, "
         f"tone: {a.tone_label}, topics: {', '.join(a.topics)}) {a.title}{desc}"
@@ -50,6 +57,7 @@ def build_prompt(
     onto: Ontology,
     feedback: str = "",
     template: str | None = None,
+    lang: str = "en",
 ) -> str:
     """`template` is the active prompt from the registry (ADR 0011); the file is the v1 seed."""
     if template is None:
@@ -58,16 +66,27 @@ def build_prompt(
         )
     topics = ", ".join([t.slug for t in onto.topics] + ["other"])
     fb = f"\nYour previous answer had problems, fix them: {feedback}\n" if feedback else ""
-    return template.format(
+    prompt = template.format(
         topics=topics,
         feedback=fb,
         question=question,
         focus=focus,
         articles="\n".join(_fmt_article(a) for a in articles),
     )
+    if lang == "es":  # UI locale (ADR 0010); said first and last so long article lists do not bury it
+        prompt = (
+            "IMPORTANT: write your whole answer in Spanish (neutral Latin American), although the articles are in "
+            "English.\n\n"
+            + prompt
+            + "\n\nWrite the overview, every bullet text and tone_rationale in Spanish (neutral Latin American). "
+            "Keep topic slugs, citation numbers and company names unchanged."
+        )
+    return prompt
 
 
-def extractive_digest(articles: list[Article], onto: Ontology, max_bullets: int = 8) -> Digest:
+def extractive_digest(
+    articles: list[Article], onto: Ontology, max_bullets: int = 8, lang: str = "en"
+) -> Digest:
     """Keyless summary: the most recent headlines per topic, each citing its article."""
     names = {t.slug: t.name for t in onto.topics}
     by_topic: dict[str, list[Article]] = defaultdict(list)
@@ -83,13 +102,25 @@ def extractive_digest(articles: list[Article], onto: Ontology, max_bullets: int 
     tone = aggregate_tone(articles)
     companies = sorted({a.company for a in articles})
     top_topics = [names.get(t, t) for t, _ in Counter(t for a in articles for t in a.topics).most_common(3)]
-    overview = (
-        f"{len(articles)} recent article(s) about {', '.join(companies)}. "
-        f"Main themes: {', '.join(top_topics)}. Overall tone: {tone.label if tone else 'n/a'}."
-    )
-    rationale = (
-        f"{tone.positive} positive, {tone.neutral} neutral and {tone.negative} negative article(s)."
-        if tone
-        else "No articles."
-    )
+    if lang == "es":
+        tone_es = {"positive": "positivo", "negative": "negativo", "neutral": "neutral", "mixed": "mixto"}
+        overview = (
+            f"{len(articles)} noticia(s) reciente(s) sobre {', '.join(companies)}. "
+            f"Temas principales: {', '.join(top_topics)}. Tono general: {tone_es.get(tone.label, tone.label) if tone else 'n/d'}."
+        )
+        rationale = (
+            f"{tone.positive} positiva(s), {tone.neutral} neutral(es) y {tone.negative} negativa(s)."
+            if tone
+            else "Sin noticias."
+        )
+    else:
+        overview = (
+            f"{len(articles)} recent article(s) about {', '.join(companies)}. "
+            f"Main themes: {', '.join(top_topics)}. Overall tone: {tone.label if tone else 'n/a'}."
+        )
+        rationale = (
+            f"{tone.positive} positive, {tone.neutral} neutral and {tone.negative} negative article(s)."
+            if tone
+            else "No articles."
+        )
     return Digest(overview=overview, bullets=bullets, tone_rationale=rationale)

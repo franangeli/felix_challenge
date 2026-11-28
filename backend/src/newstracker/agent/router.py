@@ -36,7 +36,53 @@ DIGEST_PHRASES = [
     "coverage of",
     "headlines",
     "update on",
+    # Spanish (UI locale es, ADR 0010)
+    "qué dicen las noticias sobre",
+    "que dicen las noticias sobre",
+    "qué han dicho las noticias sobre",
+    "que han dicho las noticias sobre",
+    "qué dice la prensa sobre",
+    "noticias sobre",
+    "noticias de",
+    "resumen de",
+    "qué hay de nuevo con",
+    "novedades de",
 ]
+SPANISH_STOPWORDS = {
+    "qué",
+    "que",
+    "las",
+    "los",
+    "la",
+    "el",
+    "de",
+    "del",
+    "sobre",
+    "y",
+    "en",
+    "esta",
+    "este",
+    "semana",
+    "hoy",
+    "ayer",
+    "mes",
+    "días",
+    "dias",
+    "últimos",
+    "ultimos",
+    "noticias",
+    "dicen",
+    "han",
+    "dicho",
+    "me",
+    "un",
+    "una",
+    "por",
+    "favor",
+    "con",
+    "al",
+    "lo",
+}
 STOPWORDS = set(
     [
         "a",
@@ -154,7 +200,12 @@ def route_question(onto: Ontology, question: str) -> RouteDecision:
     rest = remove_terms(question, company_terms).lower()
     for phrase in sorted(DIGEST_PHRASES, key=len, reverse=True):
         rest = rest.replace(phrase, " ")
-    leftover = [w for w in re.findall(r"[a-z0-9']+", rest) if w not in STOPWORDS and not w.isdigit()]
+    rest = rest.replace("¿", " ").replace("?", " ")
+    leftover = [
+        w
+        for w in re.findall(r"[\w']+", rest)
+        if w not in STOPWORDS and w not in SPANISH_STOPWORDS and not w.isdigit()
+    ]
     leftover = [w for w in leftover if w not in ("s", "'s")]
 
     route = "company_digest" if len(companies) == 1 and not topics and not leftover else "free_question"

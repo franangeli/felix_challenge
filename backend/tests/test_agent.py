@@ -136,3 +136,54 @@ def test_gemini_thinking_disabled(monkeypatch):
     monkeypatch.setenv("GOOGLE_API_KEY", "test-key")
     model = build_chat_model(Settings())
     assert model.thinking_budget == 0
+
+
+def test_prompt_asks_for_spanish_when_lang_es():
+    p = build_prompt(
+        "¿Qué dicen las noticias sobre AMZN?", "companies: amazon", [art(1)], load_ontology(), lang="es"
+    )
+    assert "Spanish" in p
+    assert "Spanish" not in build_prompt("What about AMZN?", "companies: amazon", [art(1)], load_ontology())
+
+
+def test_extractive_and_out_of_scope_in_spanish(monkeypatch):
+    d = extractive_digest([art(1), art(2)], load_ontology(), lang="es")
+    assert "noticia" in d.overview and "Tono general" in d.overview
+    graph, _ = _semantic_graph(monkeypatch, similarity=0.5)
+    state = graph.invoke({"question": "hola", "lang": "es"})
+    assert state["route"] == "out_of_scope" and "Solo puedo responder" in state["digest"].overview
+
+
+def test_prompt_language_instruction_at_start_and_end():
+    p = build_prompt("q", "f", [art(1)], load_ontology(), lang="es")
+    assert p.startswith("IMPORTANT: write your whole answer in Spanish")
+    assert p.rstrip().endswith("Keep topic slugs, citation numbers and company names unchanged.")
+
+
+def test_prompt_cuts_long_descriptions():
+    long = art(1).model_copy(update={"description": "word " * 2000})
+    p = build_prompt("q", "f", [long], load_ontology())
+    assert len(p) < 3000 and "…" in p
+
+
+def test_graph_passes_language_to_the_llm_prompt(monkeypatch):
+    """Bug: lang=es reached the run but not the prompt, so Gemini answered in English."""
+    from newstracker.agent import retrieval
+
+    monkeypatch.setattr(retrieval, "retrieve_digest", lambda *a, **k: [art(1)])
+    seen = []
+
+    def fake(prompt):
+        seen.append(prompt)
+        return LLMResult(
+            Digest(
+                overview="o", bullets=[Bullet(topic="earnings", text="x", citations=[1])], tone_rationale="r"
+            ),
+            1,
+            1,
+            1,
+        )
+
+    graph = build_graph(None, load_ontology(), lambda: None, fake, "fake", "m")
+    graph.invoke({"question": "What has the news said about AMZN?", "lang": "es"})
+    assert seen[0].startswith("IMPORTANT: write your whole answer in Spanish")

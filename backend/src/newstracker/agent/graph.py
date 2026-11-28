@@ -32,6 +32,13 @@ OUT_OF_SCOPE = Digest(
     bullets=[],
     tone_rationale="Question not related to the stored news.",
 )
+OUT_OF_SCOPE_ES = Digest(
+    overview="Solo puedo responder sobre las noticias guardadas de las 11 empresas que seguimos (Nvidia, Berkshire "
+    "Hathaway, Alphabet, Eli Lilly, Amazon, Walmart, GE Aerospace, ExxonMobil, NextEra Energy, Linde, Welltower). "
+    'Prueba: "¿Qué dicen las noticias sobre AMZN?" o "Controles de exportación de Nvidia esta semana".',
+    bullets=[],
+    tone_rationale="La pregunta no está relacionada con las noticias guardadas.",
+)
 
 
 class AgentState(TypedDict, total=False):
@@ -50,6 +57,7 @@ class AgentState(TypedDict, total=False):
     raw_response: str
     trace: Any  # agent.tracing.Tracer for this run (ADR 0011)
     gate_candidates: list[Article]
+    lang: str  # "en" | "es": language of the answer (ADR 0010)
     config: Any  # agent.registry.ActiveConfig for this run (None in unit tests -> repository defaults)
 
 
@@ -147,7 +155,10 @@ def build_graph(
         arts = state["articles"]
         attempts = state.get("attempts", 0) + 1
         if state["route"] == "out_of_scope":
-            return {"digest": OUT_OF_SCOPE, "attempts": attempts}
+            return {
+                "digest": OUT_OF_SCOPE_ES if state.get("lang") == "es" else OUT_OF_SCOPE,
+                "attempts": attempts,
+            }
         if not arts:
             return {
                 "digest": Digest(
@@ -160,7 +171,7 @@ def build_graph(
             }
         if summarize_fn is None:
             start = time.perf_counter()
-            digest = extractive_digest(arts, onto)
+            digest = extractive_digest(arts, onto, lang=state.get("lang", "en"))
             usage = Usage(
                 node="summarize",
                 provider="none",
@@ -180,6 +191,7 @@ def build_graph(
             onto,
             state.get("feedback", ""),
             template=cfg.prompt if cfg else None,
+            lang=state.get("lang", "en"),
         )
         result = (
             summarize_fn(prompt, params=cfg.params)

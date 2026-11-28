@@ -263,7 +263,7 @@ def status() -> dict[str, Any]:
 @app.post("/api/ask", response_model=AskResponse, tags=["agent"])
 def ask(req: AskRequest) -> AskResponse:
     try:
-        return agent().ask(req.question)
+        return agent().ask(req.question, lang=req.lang)
     except Exception as exc:
         log.exception("agent.failed", question=req.question[:200])
         raise HTTPException(
@@ -277,7 +277,7 @@ def ask(req: AskRequest) -> AskResponse:
 def ask_stream(req: AskRequest) -> StreamingResponse:
     def events() -> Iterator[str]:
         try:
-            for ev in agent().stream(req.question):
+            for ev in agent().stream(req.question, lang=req.lang):
                 yield f"event: {ev['event']}\ndata: {json.dumps(ev.get('data') or {'node': ev.get('node')})}\n\n"
         except Exception as exc:
             log.exception("agent.stream_failed")
