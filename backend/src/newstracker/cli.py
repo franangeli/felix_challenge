@@ -58,9 +58,11 @@ def ingest() -> None:
 
         with transaction() as conn:  # visible in /status and Grafana, not silently ignored
             run_id = repo.start_run(conn)
-            repo.finish_run(conn, run_id, "skipped", 0, 0, 0, "NEWSDATA_API_KEY not set (demo mode)")
-        log.warning("ingest.no_api_key", hint="set NEWSDATA_API_KEY with `make setup`; demo mode only")
-        typer.echo("NEWSDATA_API_KEY is not set: ingestion skipped (demo mode). Run `make setup` to add it.")
+            repo.finish_run(conn, run_id, "skipped", 0, 0, 0, "NEWSDATA_API_KEY not set")
+        log.warning("ingest.no_api_key", hint="set NEWSDATA_API_KEY with `make setup`")
+        typer.echo(
+            "NEWSDATA_API_KEY is not set: ingestion skipped. Run `make setup` to add it (or `make demo` for synthetic data)."
+        )
         return
     from newstracker.db import get_engine
     from newstracker.ingest.client import NewsDataClient
@@ -161,7 +163,13 @@ def doctor(
         True,
         f"interval {settings.poll_interval_minutes} min, budget {settings.daily_budget}/day",
     )
-    check("NewsData key", True, "configured" if settings.newsdata_api_key else "not set -> demo mode only")
+    check(
+        "NewsData key",
+        True,
+        "configured"
+        if settings.newsdata_api_key
+        else "not set -> no live news (make demo loads synthetic data)",
+    )
     check("LLM", True, f"{settings.llm_provider} / {settings.resolved_llm_model}")
 
     typer.echo("Database")
@@ -182,7 +190,7 @@ def doctor(
             "data",
             True,
             f"bronze {counts[0]}, silver {counts[1]}, gold {counts[2]}"
-            + ("" if counts[2] else " -> run `make demo`"),
+            + ("" if counts[2] else " -> `make ingest` (or `make demo` without a key)"),
         )
     except Exception as exc:
         check("connection", False, f"{type(exc).__name__}: {str(exc)[:120]}")
@@ -217,7 +225,7 @@ def show_config() -> None:
     s = _bootstrap("cli")
     typer.echo(f"poll interval: {s.poll_interval_minutes} min ({s.polls_per_day} polls/day)")
     typer.echo(f"credit budget: {s.daily_budget}/day (reserve {s.newsdata_credit_reserve})")
-    typer.echo(f"newsdata key: {'set' if s.newsdata_api_key else 'MISSING (demo mode only)'}")
+    typer.echo(f"newsdata key: {'set' if s.newsdata_api_key else 'not set (no live news)'}")
     typer.echo(f"llm: {s.llm_provider} / {s.resolved_llm_model}")
 
 

@@ -4,7 +4,7 @@ description: Reviews a diff for faithfulness to its ticket, spec and plan. Run i
 tools: Bash, Read, Grep, Glob
 ---
 
-Spec axis only. Read the ticket in `tickets/`, its `specs/<slug>.md` and `plans/`, then `git diff main...HEAD`.
+Spec axis only. Read the ticket in `docs/work/NN-<slug>/tickets/`, its `spec.md` and `plans/` in the same folder, then `git diff main...HEAD`.
 
 Check: does the diff do what the ticket's acceptance criterion says, no more and no less; is the criterion actually exercised by a test or command; are plan divergences documented; any scope creep or missing requirement.
 

@@ -6,7 +6,7 @@ tools: Bash, Read, Grep, Glob
 
 You verify finished work with no prior context.
 
-1. Read the relevant `plans/<slug>.md` and `specs/<slug>.md`.
+1. Read the relevant `docs/work/NN-<slug>/plans/NN.md` and `docs/work/NN-<slug>/spec.md`.
 2. Run `make build`, `make test`, `make lint`. Record exact output.
 3. Exercise the changed behavior and two neighboring flows.
 4. Report: PASS/FAIL per plan "Proof" item, with evidence (command output). List divergences from the plan.

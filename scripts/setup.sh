@@ -50,16 +50,18 @@ ask() { # ask KEY "question" DEFAULT [secret]
   eval "$key=\$ans"
 }
 
+FRONTEND_PORT_SHOWN="${FRONTEND_HOST_PORT:-$(existing FRONTEND_HOST_PORT 2>/dev/null || echo 3000)}"
+[ -n "$FRONTEND_PORT_SHOWN" ] || FRONTEND_PORT_SHOWN=3000
 bold "Company News Tracker setup"
 [ -f "$TARGET" ] && info "Found existing .env: current values are kept unless you type a new one."
 echo
 
-bold "1/3 NewsData.io"
-info "Free key: https://newsdata.io/register (Dashboard -> API key). Enter to skip = demo mode only."
+bold "1/4 NewsData.io"
+info "Free key: https://newsdata.io/register (Dashboard -> API key). Enter to skip = no live news (make demo loads synthetic data)."
 ask NEWSDATA_API_KEY "NEWSDATA_API_KEY" "$(current NEWSDATA_API_KEY "")" secret
 echo
 
-bold "2/3 LLM provider (summaries)"
+bold "2/4 LLM provider (summaries)"
 info "none = extractive summaries without any key | openai | anthropic | google"
 while :; do
   ask LLM_PROVIDER "LLM_PROVIDER" "$(current LLM_PROVIDER none)"
@@ -88,7 +90,7 @@ if [ "$LLM_PROVIDER" != "none" ]; then
 fi
 echo
 
-bold "3/3 Schedule"
+bold "3/4 Schedule"
 while :; do
   ask POLL_INTERVAL_MINUTES "Minutes between ingestion runs (1-1440)" "$(current POLL_INTERVAL_MINUTES 15)"
   case "$POLL_INTERVAL_MINUTES" in (*[!0-9]*|'') ;; (*) [ "$POLL_INTERVAL_MINUTES" -ge 1 ] && [ "$POLL_INTERVAL_MINUTES" -le 1440 ] && break ;; esac
@@ -97,8 +99,8 @@ while :; do
 done
 echo
 
-bold "Agent Studio"
-info "Password for http://localhost:3000/studio (traces, prompt editor). Enter = keep current or generate one."
+bold "4/4 Agent Studio"
+info "Password for http://localhost:${FRONTEND_PORT_SHOWN}/studio (traces, prompt editor). Enter = keep current or generate one."
 ADMIN_PASSWORD="$(current ADMIN_PASSWORD "")"
 ask ADMIN_PASSWORD "ADMIN_PASSWORD" "$ADMIN_PASSWORD" secret
 [ -z "$ADMIN_PASSWORD" ] || [ "$ADMIN_PASSWORD" = "__generate__" ] && ADMIN_PASSWORD="$(gen_secret)"
@@ -126,9 +128,9 @@ chmod 600 "$TARGET"
 trap - EXIT
 
 bold "Done: .env written (permissions 600, gitignored)."
-info "Live data:  $([ -n "$NEWSDATA_API_KEY" ] && echo yes || echo 'no (demo mode)')"
+info "Live data:  $([ -n "$NEWSDATA_API_KEY" ] && echo yes || echo 'no (no NewsData key)')"
 info "LLM:        $LLM_PROVIDER"
 info "Interval:   every $POLL_INTERVAL_MINUTES min"
-info "Studio:     http://localhost:3000/studio (password: ADMIN_PASSWORD in .env)"
+info "Studio:     http://localhost:${FRONTEND_PORT_SHOWN}/studio (password: ADMIN_PASSWORD in .env)"
 echo
-info "Next: make up   (then: make demo  to load sample data)"
+info "Next: make up   (then: make verify)"

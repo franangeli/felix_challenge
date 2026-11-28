@@ -6,7 +6,7 @@ Tag each finding with its pass and severity (Important or Nit).
 
 1. **Bugs**: logic errors, edge cases, error handling, missing tests.
 2. **Security**: injection, auth gaps, secrets or PII in code/logs/errors.
-3. **Compliance**: diff matches the ticket's acceptance criterion, `specs/<slug>.md` and `plans/`; names follow `CONTEXT.md`; no ADR contradicted; divergence documented.
+3. **Compliance**: diff matches the ticket's acceptance criterion, `spec.md` and `plans/` in `docs/work/NN-<slug>/`; names follow `CONTEXT.md`; no ADR contradicted; divergence documented.
 
 Rules:
 - Max 5 nits; summarize the rest as a count.
