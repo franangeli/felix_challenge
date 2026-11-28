@@ -7,40 +7,32 @@
     <marker id="ah-violet" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path class="m-violet" d="M 0,0 10,5 0,10 Z"/></marker>
     <marker id="ah-gray" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path class="m-gray" d="M 0,0 10,5 0,10 Z"/></marker>
     <style>
-    .zone{fill:none;stroke:#CFC5F5;stroke-width:3;stroke-dasharray:14 11}
-    .zone-label{fill:#6D4AEF;font-size:30px;font-weight:700;letter-spacing:2px}
-    .card{fill:#FFFFFF;stroke:#DCD5F7;stroke-width:3}
-    .card-hi{fill:#F3EFFF;stroke:#5B37D9;stroke-width:4}
-    .card-soft{fill:#F3EFFF;stroke:#DCD5F7;stroke-width:3}
-    .pill{fill:#F5F2FF;stroke:#DCD5F7;stroke-width:3}
-    .title{fill:#17171C;font-size:38px;font-weight:700;text-anchor:middle}
-    .title-v{fill:#5B37D9;font-size:38px;font-weight:700;text-anchor:middle}
-    .sub{fill:#3C3C46;font-size:29px;text-anchor:middle}
-    .note{fill:#17171C;font-size:33px}
-    .note-mute{fill:#8A8A96;font-size:31px}
-    .edge{stroke:#17171C;stroke-width:9;fill:none;marker-end:url(#ah-dark)}
-    .edge-dash{stroke:#9B9BA6;stroke-width:6;fill:none;stroke-dasharray:16 14;marker-end:url(#ah-gray)}
-    .edge-v{stroke:#6D4AEF;stroke-width:6;fill:none;stroke-dasharray:16 14;marker-end:url(#ah-violet)}
-    .lbl-gray{fill:#7A7A86;font-size:28px;font-weight:700;text-anchor:middle}
-    .lbl-dark{fill:#3C3C46;font-size:28px;font-weight:700;text-anchor:middle}
-    .lbl-v{fill:#5B37D9;font-size:28px;font-weight:700}
-    .caption{fill:#5B37D9;font-size:32px;font-weight:700;text-anchor:middle}
-    .m-dark{fill:#17171C}.m-violet{fill:#6D4AEF}.m-gray{fill:#9B9BA6}
-    @media (prefers-color-scheme: dark){
-      .zone{stroke:#6B6180}
-      .zone-label{fill:#A98CFF}
-      .card{fill:#1F1B28;stroke:#6B6180}
-      .card-hi{fill:#2B2635;stroke:#A98CFF}
-      .card-soft{fill:#2B2635;stroke:#6B6180}
-      .pill{fill:#1F1B28;stroke:#6B6180}
-      .title{fill:#DCD7E6}.title-v{fill:#A98CFF}.sub{fill:#A8A2B6}
-      .note{fill:#DCD7E6}.note-mute{fill:#8C8598}
-      .edge{stroke:#DCD7E6}.edge-dash{stroke:#8C8598}.edge-v{stroke:#A98CFF}
-      .lbl-gray{fill:#8C8598}.lbl-dark{fill:#A8A2B6}.lbl-v{fill:#A98CFF}.caption{fill:#A98CFF}
-      .m-dark{fill:#DCD7E6}.m-violet{fill:#A98CFF}.m-gray{fill:#8C8598}
-    }
+    @font-face{font-family:Plain;font-weight:700;src:url(https://cdn.prod.website-files.com/663002023d3d42ffa6937084/67d230ac0aeb3e103c710adf_Plain-Extrabold.woff2) format('woff2')}
+    @font-face{font-family:Saans;font-weight:400;src:url(https://cdn.prod.website-files.com/663002023d3d42ffa6937084/67d328e781f32cc75a965c67_SaansRegular.woff2) format('woff2')}
+    @font-face{font-family:Saans;font-weight:600;src:url(https://cdn.prod.website-files.com/663002023d3d42ffa6937084/67d44757a54e8a0fa27d40e1_SaansSemiBold.woff2) format('woff2')}
+    text{font-family:Saans,'Helvetica Neue',Helvetica,Arial,sans-serif}
+    .bg{fill:#fefcf9}
+    .zone{fill:none;stroke:#cfcabf;stroke-width:3;stroke-dasharray:14 11}
+    .zone-label{fill:#35605f;font-size:28px;font-weight:600;letter-spacing:3px}
+    .card{fill:#ffffff;stroke:#dedad4;stroke-width:3}
+    .card-hi{fill:#dcff00;stroke:#082422;stroke-width:4}
+    .card-soft{fill:#d4fffe;stroke:#8dfdfa;stroke-width:3}
+    .pill{fill:#edebe9;stroke:#cfcabf;stroke-width:3}
+    .title,.title-v{fill:#082422;font-family:Plain,Saans,'Helvetica Neue',Arial,sans-serif;font-size:40px;font-weight:700;text-anchor:middle}
+    .sub{fill:#082422b3;font-size:29px;text-anchor:middle}
+    .note{fill:#082422;font-size:33px;font-weight:600}
+    .note-mute{fill:#082422b3;font-size:31px}
+    .edge{stroke:#082422;stroke-width:8;fill:none;marker-end:url(#ah-dark)}
+    .edge-dash{stroke:#877867;stroke-width:6;fill:none;stroke-dasharray:16 14;marker-end:url(#ah-gray)}
+    .edge-v{stroke:#35605f;stroke-width:6;fill:none;stroke-dasharray:16 14;marker-end:url(#ah-violet)}
+    .lbl-gray{fill:#877867;font-size:27px;font-weight:600;text-anchor:middle}
+    .lbl-dark{fill:#082422;font-size:27px;font-weight:600;text-anchor:middle}
+    .lbl-v{fill:#35605f;font-size:27px;font-weight:600}
+    .caption{fill:#35605f;font-size:32px;font-weight:600;text-anchor:middle}
+    .m-dark{fill:#082422}.m-violet{fill:#35605f}.m-gray{fill:#877867}
     </style>
   </defs>
+  <rect class="bg" width="2400" height="1640" rx="28"/>
   <rect class="zone" x="100" y="50" rx="16" width="2200" height="250"/>
   <text class="zone-label" x="134" y="101">1 · FRONTEND</text>
   <rect class="card-soft" x="170" y="115" rx="14" width="360" height="150"/>
@@ -72,8 +64,8 @@
   <rect class="zone" x="100" y="720" rx="16" width="2200" height="260"/>
   <text class="zone-label" x="134" y="771">3 · DATA — POSTGRES + PGVECTOR</text>
   <rect class="card" x="140" y="790" rx="14" width="440" height="140"/>
-  <text class="title" x="360" y="862">ontology · ops · agent</text>
-  <text class="sub" x="360" y="916">ledger · traces · prompts</text>
+  <text class="title" x="360" y="862">metadata</text>
+  <text class="sub" x="360" y="916">ontology · ledger · traces</text>
   <rect class="card" x="640" y="790" rx="14" width="360" height="140"/>
   <text class="title" x="820" y="862">bronze</text>
   <text class="sub" x="820" y="916">raw JSON</text>
