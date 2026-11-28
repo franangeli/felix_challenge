@@ -40,7 +40,7 @@ Database, Airflow and Grafana passwords are generated automatically. Run `make s
 | http://localhost:8080 | Airflow. User `admin`, password `AIRFLOW_ADMIN_PASSWORD` in `.env` |
 | http://localhost:3001 | Grafana. User `admin`, password `GRAFANA_ADMIN_PASSWORD` in `.env` |
 
-All ports bind to `127.0.0.1`. If something looks wrong, run `make doctor`; `make doctor LIVE=1` also tests your API keys and spends 1 NewsData credit.
+All ports bind to `127.0.0.1`. If something looks wrong, run `make doctor`; `make doctor LIVE=1` also tests your API keys and spends 1 NewsData credit (recorded in the ledger, skipped if today's budget is spent).
 
 ### Commands
 
@@ -101,7 +101,7 @@ router -> retrieve -> summarize -> verify_citations --(bad citation, 1 retry)-->
 
 - **router**: deterministic and driven by the ontology. It finds the company, topic and period ("today", "last 3 days"…), in English or Spanish. A plain company question becomes a `company_digest`; anything more specific becomes a `free_question`.
 - **retrieve**: digests use SQL over `gold`. Free questions use pgvector similarity plus ontology filters. Both widen to 30 days when nothing matches. **Relevance gate:** a free question with no company and no topic needs a stored article with similarity ≥ 0.65, otherwise it is answered as `out_of_scope` without calling the LLM ("what about me" no longer cites random articles).
-- **summarize**: structured output (overview, bullets grouped by topic, each citing article numbers) from OpenAI, Anthropic or Gemini, chosen by `LLM_PROVIDER`. With `none` it builds an extractive digest from the headlines. The answer follows the UI language (`lang: en|es`). Gemini runs with thinking off (22.9 s -> ~1-4 s per digest). The prompt and the parameters are versioned in the database (see Agent Studio); `agent/prompts/summarize_v1.md` is only the v1 seed.
+- **summarize**: structured output (overview, bullets grouped by topic, each citing article numbers; inline `[n]` markers are stripped because the UI shows citations as chips) from OpenAI, Anthropic or Gemini, chosen by `LLM_PROVIDER`. With `none` it builds an extractive digest from the headlines. The answer follows the UI language (`lang: en|es`). Gemini runs with thinking off (22.9 s -> ~1-4 s per digest). The prompt and the parameters are versioned in the database (see Agent Studio); `agent/prompts/summarize_v1.md` is only the v1 seed.
 - **verify_citations**: every bullet must cite an article that was actually retrieved. If one does not, summarize runs once more with the error; anything still unsupported is dropped.
 - **Tone** of the answer is computed from the stored per-article tones (positive, neutral, negative or mixed), so it is comparable across providers.
 
@@ -113,7 +113,8 @@ Live data showed `q` (full-text search) returned articles that only mention a co
 - high-volume groups search titles only (`qInTitle`), low-volume groups title + description + keywords (`qInMeta`);
 - an article links to a company if the title names it, or if the first 300 characters of the description name it with a strong term plus a second mention or a ticker; ambiguous words (Alphabet, Lilly, Linde…) only count next to another term;
 - every group gets page 1 in a run before any group gets page 2;
-- `make relink` re-applies the rule to stored data (0 credits): 315 false links removed on the live dataset.
+- developer how-to platforms (dev.to, DZone, HackerNoon, Hashnode) never link: "How to reduce your AWS bill" is not news about Amazon. Their articles stay in silver;
+- `make relink` re-applies the rule to stored data (0 credits): 315 false links removed on the live dataset, 17 more for the excluded sources.
 
 ### 6. Agent Studio ([ADR 0011](docs/adr/0011-agent-studio.md))
 
@@ -130,17 +131,21 @@ Live data showed `q` (full-text search) returned articles that only mention a co
 
 ![Company page](docs/img/company.png)
 
+![Agent Studio: one run, node by node](docs/img/studio.png)
+
 ---
 
 ## Steps I followed
 
-The work followed a written, agent-friendly workflow. Every stage left an artifact in the repo ([docs/sdlc.md](docs/sdlc.md)).
+The work followed a written, agent-friendly workflow. Every stage left an artifact in the repo ([docs/sdlc.md](docs/sdlc.md)): intent -> ADR -> spec -> vertical tickets -> plan -> tests -> one PR per ticket.
 
-1. **Definition.** I was interrogated layer by layer (`/grill-me` skill), and the result became an accepted [intent](intent/news-tracker.md) and 8 [ADRs](docs/adr/).
-2. **Spec and tickets.** A [spec](specs/news-tracker.md) split into 9 vertical [tickets](tickets/news-tracker/README.md), each with a runnable acceptance check.
-3. **Build.** One branch and one PR per ticket, stacked: foundation, ingestion, transform/enrich, demo seed, Airflow, agent/API, frontend, observability, docs. Each PR description lists what was verified.
-4. **Verify.** Tests (unit, DB-backed, a full-day optimizer simulation, API), CI on GitHub Actions, and the whole stack exercised in Docker.
-5. **Iterate.** Real runs found real bugs that are now fixed and tested. An empty `KEY=` was treated as a key (401). Airflow auth file permissions were wrong. Tests had been writing into the dev database. The images were too heavy; that led to the "lighter images" change.
+1. **Definition.** I was interrogated layer by layer (`/grill-me` skill). The result became an accepted [intent](intent/news-tracker.md) and the first 8 [ADRs](docs/adr/).
+2. **First build (tickets 1-9).** A [spec](specs/news-tracker.md) split into vertical [tickets](tickets/news-tracker/README.md), each with a runnable acceptance check. One branch and one stacked PR per ticket: foundation, ingestion, transform/enrich, demo seed, Airflow, agent/API, frontend, observability, docs.
+3. **Run it with real keys.** The whole stack ran in Docker against NewsData and Gemini. Real runs found real bugs: an empty `KEY=` treated as a key (401), wrong Airflow file permissions, tests writing into the dev database, images that were too heavy.
+4. **Relevance rule (tickets 10-14, [ADR 0009](docs/adr/0009-relevance-rule.md)).** Live data showed that full-text search linked articles that mention a company in passing. I removed the demo data, measured the problem on real articles (kept as test fixtures), then changed what we search (`qInTitle`/`qInMeta`), how we link (title or strong lede mention), how pages are spread across groups, and re-applied it to stored data with `make relink`.
+5. **Redesign (tickets 16-20, [ADR 0010](docs/adr/0010-frontend-design-system.md)).** A new frontend in Felix's visual identity, English and Spanish, desktop and mobile. Testing it found two bugs that are now fixed: a slow language switch (>15 s -> ~10 ms) and slow, irrelevant answers to off-topic questions (relevance gate, Gemini thinking off).
+6. **Agent Studio (tickets 21-25, [ADR 0011](docs/adr/0011-agent-studio.md)).** Traces per node, prompts and parameters editable without a rebuild, metrics.
+7. **Verify, every ticket.** Tests (unit, DB-backed, a full-day optimizer simulation, API, agent graph), ruff, type check, CI on GitHub Actions, the stack exercised live, and screenshots in each PR ([docs/screenshots](docs/screenshots/)). Bug fixes start with a failing test.
 
 ## Decisions and trade-offs
 
@@ -153,7 +158,7 @@ The work followed a written, agent-friendly workflow. Every stage left an artifa
 | Deterministic router + LLM only for summarizing | Testable, zero cost for routing, citations verifiable | Routing understands ontology terms, not arbitrary phrasing |
 | Local embeddings | No key needed, provider can change without re-indexing | ~65 MB model in the images |
 | Extractive mode without an LLM key | Anyone can run and evaluate the app | Less fluent than an LLM summary |
-| Synthetic demo dataset | The free plan has a 12-hour delay; reviewers need data immediately | Clearly labelled as synthetic, never mixed with real sources |
+| Optional synthetic demo dataset (`make demo`) | The free plan has a 12-hour delay; a reviewer without a key still sees the app | Clearly labelled as synthetic; the live database holds only real NewsData articles |
 | Stricter relevance rule (title or strong lede mention) | Gold only holds articles that are about the company; credits go to relevant news | Articles that name the company only deep in the body are missed |
 | In-app Agent Studio instead of Langfuse/LangSmith | No extra service or SaaS; traces, prompts and metrics live next to the data | A smaller feature set than dedicated tools |
 | Versioned prompts/parameters in Postgres | Change behaviour without a rebuild; every answer is attributable to a version | Publishing a bad prompt is possible, so publish requires a successful try |
@@ -161,6 +166,8 @@ The work followed a written, agent-friendly workflow. Every stage left an artifa
 **Brand assets:** the UI uses Felix's visual identity (ADR 0010). The Plain and Saans fonts belong to Felix and load from Felix's CDN at runtime; they are not stored in this repo. The wordmark in `frontend/public/felix-logo.svg` and the favicon come from felixpago.com.
 
 **Known limits:** the free plan has a 12-hour delay and 10 articles per credit. NewsData does not document when the daily quota resets, so the ledger uses the UTC day and the API header as ground truth. The API has no authentication because it is meant for local use and binds to localhost only.
+
+**Next steps (not done):** collapse syndicated press releases that reach us with different titles (for example the many "ROSEN, LEADING INVESTOR COUNSEL…" notices); a relevance report that measures linked share and precision over 24 h of live data ([ticket 15](tickets/relevance-rule/15-relevance-report.md)); authentication for the API if it ever leaves localhost.
 
 ## Use of AI
 
@@ -172,7 +179,7 @@ The work followed a written, agent-friendly workflow. Every stage left an artifa
   - opening one PR per ticket.
 - **The decisions were mine:** architecture, scope, the components (Airflow, LangGraph, Next.js, Loki/Grafana, three LLM providers), friendly install and lighter images. They are recorded in the ADRs.
 - **Workflow inspiration:** Anthropic's *AI-native SDLC playbook* and Collective AI's *Engineering the agentic development loop*. See [docs/sdlc.md](docs/sdlc.md).
-- **Inside the product:** the summarizer can use OpenAI, Anthropic or Google Gemini models through LangChain/LangGraph. Without a key, nothing is sent to any LLM.
+- **Inside the product:** the summarizer can use OpenAI, Anthropic or Google Gemini models through LangChain/LangGraph. The live runs used Google Gemini 2.5 Flash (free AI Studio key). Without a key, nothing is sent to any LLM.
 
 ## Development
 
