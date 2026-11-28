@@ -20,6 +20,7 @@ services:
       POSTGRES_DB: ${POSTGRES_DB:-newstracker}
     volumes:
       - pgdata:/var/lib/postgresql/data
+      - ./infra/postgres/init:/docker-entrypoint-initdb.d:ro
     ports:
       - "${POSTGRES_HOST_PORT:-5433}:5432"
     healthcheck:
@@ -36,13 +37,21 @@ services:
       postgres:
         condition: service_healthy
 
+  cli:
+    <<: *backend
+    profiles: ["tools"]
+    command: ["newstracker", "--help"]
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
   backend-test:
     build:
       context: ./backend
       target: test
     profiles: ["test"]
     environment:
-      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-newstracker}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-newstracker}
+      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-newstracker}:${POSTGRES_PASSWORD}@postgres:5432/newstracker_test
     depends_on:
       postgres:
         condition: service_healthy
