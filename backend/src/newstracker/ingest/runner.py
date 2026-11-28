@@ -227,3 +227,58 @@ def _ledger_error(engine: Engine, run_id, group: str, page_no: int, exc: NewsDat
 def _finish(engine: Engine, run_id, s: RunSummary) -> None:
     with engine.begin() as conn:
         repo.finish_run(conn, run_id, s.status, s.requests, s.credits, s.new_articles, s.message or None)
+
+
+@dataclass
+class ProbeResult:
+    ok: bool
+    called: bool
+    detail: str
+
+
+PROBE_GROUP = "doctor"
+
+
+def probe_newsdata(
+    engine: Engine, settings: Settings, client: NewsDataClient, now: datetime | None = None
+) -> ProbeResult:
+    """`doctor --live`: one 1-credit call that goes through the ledger and respects the caps."""
+    now = now or datetime.now(UTC)
+    with engine.begin() as conn:
+        stats = repo.ledger_stats(conn, now)
+    if stats.credits_today + 1 > settings.daily_budget:
+        return ProbeResult(
+            True, False, f"skipped: {stats.credits_today}/{settings.daily_budget} credits spent today"
+        )
+    if stats.requests_last_15m >= settings.newsdata_max_requests_15m:
+        return ProbeResult(True, False, "skipped: 15-minute request cap reached")
+
+    with engine.begin() as conn:
+        run_id = repo.start_run(conn)
+    try:
+        result = client.latest("Nvidia")
+    except NewsDataError as exc:
+        _ledger_error(engine, run_id, PROBE_GROUP, 1, exc)
+        _finish(engine, run_id, RunSummary(str(run_id), "failed", requests=1, message=PROBE_GROUP))
+        log.warning("doctor.probe_failed", status=exc.status, code=exc.code)
+        return ProbeResult(False, True, f"{exc.status} {exc.code}")
+    with engine.begin() as conn:
+        repo.record_ledger(
+            conn,
+            run_id=run_id,
+            group=PROBE_GROUP,
+            page=1,
+            http_status=result.status,
+            error_code=None,
+            credits=result.credits,
+            results=len(result.results),
+            new_articles=0,
+            api_remaining=result.api_remaining,
+        )
+    _finish(
+        engine,
+        run_id,
+        RunSummary(str(run_id), "success", requests=1, credits=result.credits, message=PROBE_GROUP),
+    )
+    log.info("doctor.probe", results=len(result.results), api_remaining=result.api_remaining)
+    return ProbeResult(True, True, f"{len(result.results)} results, remaining {result.api_remaining}")

@@ -190,16 +190,14 @@ def doctor(
     if live:
         typer.echo("Live checks")
         if settings.newsdata_api_key:
-            from newstracker.ingest.client import NewsDataClient, NewsDataError
+            from newstracker.ingest.client import NewsDataClient
+            from newstracker.ingest.runner import probe_newsdata
 
-            try:
-                with NewsDataClient(
-                    settings.newsdata_api_key.get_secret_value(), settings.newsdata_base_url
-                ) as c:
-                    page = c.latest("Nvidia")
-                check("NewsData key", True, f"{len(page.results)} results, remaining {page.api_remaining}")
-            except NewsDataError as exc:
-                check("NewsData key", False, f"{exc.status} {exc.code}")
+            with NewsDataClient(
+                settings.newsdata_api_key.get_secret_value(), settings.newsdata_base_url
+            ) as c:
+                probe = probe_newsdata(get_engine(), settings, c)
+            check("NewsData key", probe.ok, probe.detail)
         if settings.llm_provider != "none":
             from newstracker.agent.providers import build_chat_model
 
