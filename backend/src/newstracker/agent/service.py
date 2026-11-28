@@ -93,7 +93,9 @@ class NewsAgent:
         cfg = self._config(config)
         tracer = self._tracer(question, lang, cfg, draft_hash)
         try:
-            state = self.graph.invoke({"question": question, "trace": tracer, "config": cfg})
+            state = self.graph.invoke(
+                {"question": question, "trace": tracer, "config": cfg, "lang": lang or "en"}
+            )
             resp = self._response(state).model_copy(update={"run_id": str(tracer.run_id)})
         except Exception as exc:
             persist(self.engine, tracer, None, error=f"{type(exc).__name__}: {exc}"[:2000])
@@ -114,7 +116,7 @@ class NewsAgent:
         """Yields {"event": "node", "node": name} per graph step, then {"event": "result", "data": ...}."""
         cfg = self._config(None)
         tracer = self._tracer(question, lang, cfg, None)
-        state: dict[str, Any] = {"question": question, "trace": tracer, "config": cfg}
+        state: dict[str, Any] = {"question": question, "trace": tracer, "config": cfg, "lang": lang or "en"}
         try:
             for update in self.graph.stream(state, stream_mode="updates"):
                 for node, delta in update.items():

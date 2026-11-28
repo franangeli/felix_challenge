@@ -41,3 +41,17 @@ def test_period(question, days):
 def test_topic_detection():
     d = route_question(load_ontology(), "What about Eli Lilly earnings and guidance?")
     assert "earnings" in d.topics and d.route == "free_question"
+
+
+@pytest.mark.parametrize(
+    "question, route, companies",
+    [
+        ("¿Qué dicen las noticias sobre AMZN?", "company_digest", ["amazon"]),
+        ("Qué han dicho las noticias sobre Nvidia", "company_digest", ["nvidia"]),
+        ("noticias de Walmart esta semana", "company_digest", ["walmart"]),
+        ("¿Qué pasa con los controles de exportación de Nvidia?", "free_question", ["nvidia"]),
+    ],
+)
+def test_spanish_questions(question, route, companies):
+    d = route_question(load_ontology(), question)
+    assert (d.route, d.companies) == (route, companies)

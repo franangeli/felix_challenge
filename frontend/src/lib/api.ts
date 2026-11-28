@@ -48,6 +48,7 @@ export interface Citation extends ArticleRow {
 }
 
 export interface AskResponse {
+  run_id?: string | null;
   question: string;
   route: "company_digest" | "free_question" | "out_of_scope";
   companies: string[];
@@ -102,11 +103,11 @@ export async function apiGet<T>(path: string): Promise<T> {
 export type StreamEvent = { event: "node"; node: string } | { event: "result"; data: AskResponse } | { event: "error"; message: string };
 
 /** Client-side: POST /api/ask/stream (proxied by Next) and yield SSE events as they arrive. */
-export async function* askStream(question: string, signal?: AbortSignal): AsyncGenerator<StreamEvent> {
+export async function* askStream(question: string, signal?: AbortSignal, lang: "en" | "es" = "en"): AsyncGenerator<StreamEvent> {
   const res = await fetch("/api/ask/stream", {
     method: "POST",
     headers: { "content-type": "application/json" },
-    body: JSON.stringify({ question }),
+    body: JSON.stringify({ question, lang }),
     signal,
   });
   if (!res.ok || !res.body) throw new Error(`Request failed (${res.status})`);
@@ -132,25 +133,7 @@ export async function* askStream(question: string, signal?: AbortSignal): AsyncG
   }
 }
 
-export const TOPIC_NAMES: Record<string, string> = {
-  earnings: "Earnings & guidance",
-  markets: "Stock & markets",
-  product: "Products & technology",
-  regulation: "Regulation & policy",
-  legal: "Legal",
-  deals: "M&A & partnerships",
-  operations: "Operations & workforce",
-  leadership: "Leadership",
-  other: "Other",
-};
 
-export function timeAgo(iso: string | null): string {
-  if (!iso) return "—";
-  const diff = (Date.now() - new Date(iso).getTime()) / 1000;
-  if (diff < 3600) return `${Math.max(1, Math.round(diff / 60))} min ago`;
-  if (diff < 86400) return `${Math.round(diff / 3600)} h ago`;
-  return `${Math.round(diff / 86400)} d ago`;
-}
 
 export interface Delta {
   value: number | null;

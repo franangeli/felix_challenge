@@ -2,7 +2,7 @@
 
 - Spec: specs/frontend-redesign.md (R6)
 - Blocked by: 16
-- Status: todo
+- Status: done
 
 ## Slice
 Company, Ask and Status pages use the new components and motion; asking in Spanish mode returns a Spanish digest.
