@@ -1,7 +1,7 @@
 # Intent: Relevance rule (queries and links that do not pollute the data)
 
 - Author: Francesco (owner), drafted with Claude via /grill-me
-- Status: proposed
+- Status: accepted (2026-11-28)
 - Date: 2026-11-28
 
 ## Problem

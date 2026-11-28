@@ -1,6 +1,6 @@
 # 0009. Relevance rule for queries and entity links
 
-- Status: proposed
+- Status: accepted
 - Date: 2026-11-28
 
 ## Context
