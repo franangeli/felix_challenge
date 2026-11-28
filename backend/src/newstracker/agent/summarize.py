@@ -6,6 +6,7 @@ across providers); the LLM only explains it.
 
 from __future__ import annotations
 
+import re
 from collections import Counter, defaultdict
 from importlib import resources
 
@@ -14,6 +15,25 @@ from newstracker.ontology.model import Ontology
 
 PROMPT_VERSION = "summarize_v1"
 MIXED_SHARE = 0.3
+
+
+# "[1]", "[1, 2]", "[1][2]" left in the text by the model; the UI renders citations as chips.
+_MARKERS = re.compile(r"\s*(?:\[\d+(?:\s*,\s*\d+)*\])+")
+
+
+def strip_markers(text: str) -> str:
+    return _MARKERS.sub("", text).strip()
+
+
+def clean_digest(d: Digest) -> Digest:
+    """Remove inline citation markers; the structured citations stay on each bullet."""
+    return d.model_copy(
+        update={
+            "overview": strip_markers(d.overview),
+            "tone_rationale": strip_markers(d.tone_rationale),
+            "bullets": [b.model_copy(update={"text": strip_markers(b.text)}) for b in d.bullets],
+        }
+    )
 
 
 def aggregate_tone(articles: list[Article]) -> ToneSummary | None:
