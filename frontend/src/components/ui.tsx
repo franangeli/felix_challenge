@@ -2,13 +2,13 @@ import clsx from "clsx";
 import { TOPIC_NAMES, type ToneLabel } from "@/lib/api";
 
 export function Card({ className, children }: { className?: string; children: React.ReactNode }) {
-  return <div className={clsx("rounded-xl border border-line bg-surface p-5", className)}>{children}</div>;
+  return <div className={clsx("rounded-[var(--radius-lg)] border border-line bg-surface p-5 shadow-[var(--shadow-card)]", className)}>{children}</div>;
 }
 
 export function SectionTitle({ children, hint }: { children: React.ReactNode; hint?: string }) {
   return (
     <div className="mb-3 flex items-baseline justify-between gap-4">
-      <h2 className="text-sm font-bold uppercase tracking-wider text-accent">{children}</h2>
+      <h2 className="font-display text-base font-bold text-slate">{children}</h2>
       {hint && <span className="text-xs text-muted">{hint}</span>}
     </div>
   );
@@ -51,7 +51,7 @@ export function Stat({ label, value, hint }: { label: string; value: React.React
   return (
     <div>
       <div className="text-xs uppercase tracking-wide text-muted">{label}</div>
-      <div className="mt-1 text-2xl font-bold">{value}</div>
+      <div className="mt-1 font-display text-2xl font-bold">{value}</div>
       {hint && <div className="text-xs text-muted">{hint}</div>}
     </div>
   );

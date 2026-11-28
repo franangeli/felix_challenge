@@ -138,6 +138,8 @@ The work followed a written, agent-friendly workflow. Every stage left an artifa
 | Extractive mode without an LLM key | Anyone can run and evaluate the app | Less fluent than an LLM summary |
 | Synthetic demo dataset | The free plan has a 12-hour delay; reviewers need data immediately | Clearly labelled as synthetic, never mixed with real sources |
 
+**Brand assets:** the UI uses Felix's visual identity (ADR 0010). The Plain and Saans fonts belong to Felix and load from Felix's CDN at runtime; they are not stored in this repo. The wordmark in `frontend/public/felix-logo.svg` and the favicon come from felixpago.com.
+
 **Known limits:** the free plan has a 12-hour delay and 10 articles per credit. NewsData does not document when the daily quota resets, so the ledger uses the UTC day and the API header as ground truth. The API has no authentication because it is meant for local use and binds to localhost only.
 
 ## Use of AI

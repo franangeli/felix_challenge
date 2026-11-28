@@ -1,20 +1,92 @@
 @import "tailwindcss";
 
+/*
+ * Design tokens (ADR 0010). Values come from felixpago.com's production CSS.
+ * This file is the only place hex colors live; components use the token classes.
+ * Fonts Plain and Saans belong to Felix and load from Felix's CDN (not redistributed here).
+ */
+
+@font-face {
+  font-family: "Plain";
+  src: url("https://cdn.prod.website-files.com/663002023d3d42ffa6937084/67d230ac0aeb3e103c710adf_Plain-Extrabold.woff2") format("woff2");
+  font-weight: 700;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Plain";
+  src: url("https://cdn.prod.website-files.com/663002023d3d42ffa6937084/67d230801028b66084abe99c_Plain-Black.woff2") format("woff2");
+  font-weight: 900;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Saans";
+  src: url("https://cdn.prod.website-files.com/663002023d3d42ffa6937084/67d328e781f32cc75a965c67_SaansRegular.woff2") format("woff2");
+  font-weight: 400;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Saans";
+  src: url("https://cdn.prod.website-files.com/663002023d3d42ffa6937084/67d22f2698ffe40b0722918c_SaansMedium.woff2") format("woff2");
+  font-weight: 500;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Saans";
+  src: url("https://cdn.prod.website-files.com/663002023d3d42ffa6937084/67d44757a54e8a0fa27d40e1_SaansSemiBold.woff2") format("woff2");
+  font-weight: 600;
+  font-display: swap;
+}
+
 @theme {
-  --color-ink: #17171c;
-  --color-muted: #6b6b78;
-  --color-line: #e7e5ef;
-  --color-surface: #ffffff;
-  --color-canvas: #f7f6fb;
-  --color-accent: #5b37d9;
-  --color-accent-soft: #f3efff;
-  --color-pos: #15803d;
-  --color-pos-soft: #dcfce7;
-  --color-neg: #b91c1c;
-  --color-neg-soft: #fee2e2;
-  --color-neu: #64748b;
-  --color-neu-soft: #f1f5f9;
-  --font-sans: "Helvetica Neue", Helvetica, Arial, ui-sans-serif, system-ui, sans-serif;
+  /* Felix palette */
+  --color-slate: #082422;
+  --color-slate-70: #082422b3;
+  --color-slate-50: #08242280;
+  --color-brand: #2bf2f1;
+  --color-lime: #dcff00;
+  --color-soft-lime: #e3ff32;
+  --color-linen: #fefcf9;
+  --color-stone: #edebe9;
+  --color-concrete: #cfcabf;
+  --color-sky: #8dfdfa;
+  --color-light-sky: #d4fffe;
+  --color-evergreen: #35605f;
+  --color-papaya: #f26629;
+  --color-mango: #f19d38;
+  --color-lychee: #ffcd9c;
+  --color-cactus: #60d06f;
+  --color-blueberry: #6060bf;
+  --color-mocha: #877867;
+  --color-white: #ffffff;
+  --color-stroke: #0824221f;
+
+  /* Semantic roles (also used by pages written before the redesign) */
+  --color-ink: var(--color-slate);
+  --color-muted: var(--color-slate-70);
+  --color-line: var(--color-stroke);
+  --color-surface: var(--color-white);
+  --color-canvas: var(--color-linen);
+  --color-accent: var(--color-evergreen);
+  --color-accent-soft: var(--color-light-sky);
+  --color-pos: #1d7a3a;
+  --color-pos-soft: #def5e1;
+  --color-neg: #c2410c;
+  --color-neg-soft: #fde4d8;
+  --color-neu: var(--color-mocha);
+  --color-neu-soft: var(--color-stone);
+
+  /* Type */
+  --font-display: "Plain", "Saans", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "Saans", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+
+  /* Shape and motion */
+  --radius-sm: 0.5rem;
+  --radius-md: 1rem;
+  --radius-lg: 1.5rem;
+  --radius-xl: 2rem;
+  --shadow-soft: 0 20px 40px -12px #08242233;
+  --shadow-card: 0 1px 2px #0824220f, 0 8px 24px -12px #08242226;
+  --ease-felix: cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 html {
@@ -25,4 +97,28 @@ html {
 body {
   font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+h1,
+h2,
+h3,
+.font-display {
+  font-family: var(--font-display);
+  letter-spacing: -0.01em;
+}
+
+::selection {
+  background: var(--color-lime);
+  color: var(--color-slate);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }
