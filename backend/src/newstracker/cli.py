@@ -74,6 +74,34 @@ def ingest() -> None:
         raise typer.Exit(code=1)
 
 
+@app.command("transform")
+def transform() -> None:
+    """bronze -> silver: normalize, dedup, resolve companies. Processes everything pending."""
+    _bootstrap("transform")
+    from newstracker.db import get_engine
+    from newstracker.transform.silver import run_transform
+
+    total = 0
+    while (batch := run_transform(get_engine())).processed:
+        total += batch.processed
+    typer.echo(f"transform: {total} article(s) processed")
+
+
+@app.command("enrich")
+def enrich() -> None:
+    """silver -> gold: tone, topics and embeddings. Processes everything pending."""
+    settings = _bootstrap("enrich")
+    from newstracker.db import get_engine
+    from newstracker.enrich.embeddings import get_embedder
+    from newstracker.enrich.gold import run_enrich
+
+    embedder = get_embedder(settings.embedding_model)
+    total = 0
+    while (batch := run_enrich(get_engine(), embedder)).articles:
+        total += batch.articles
+    typer.echo(f"enrich: {total} article(s) enriched")
+
+
 @app.command("config")
 def show_config() -> None:
     """Validate .env and print the effective (non-secret) configuration."""
