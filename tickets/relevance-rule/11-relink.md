@@ -2,7 +2,7 @@
 
 - Spec: specs/relevance-rule.md (R2)
 - Blocked by: 10
-- Status: todo
+- Status: done
 
 ## Slice
 `make relink` applies the current link rule to every article already stored, so the live digest stops citing tutorials without spending credits.
