@@ -45,6 +45,18 @@ for path in / /company/AMZN /board /reports /status /ask /studio/login; do
   [ "$code" = "200" ] && ok "$path" || bad "$path -> HTTP $code"
 done
 
+if [ -n "$(port grafana 3000)" ]; then
+  echo "Observability (optional, running)"
+  if docker compose exec -T grafana test -f /var/lib/grafana/dashboards/newstracker.json &&
+     docker compose exec -T grafana test -f /etc/grafana/provisioning/datasources/datasources.yaml; then
+    ok "Grafana provisioning mounted (dashboard + datasources)"
+  else
+    bad "Grafana started without its provisioning files. Fix: docker compose up -d --force-recreate grafana"
+  fi
+  code=$(curl -s -o /dev/null -w '%{http_code}' "http://127.0.0.1:$(port grafana 3000)/api/health")
+  [ "$code" = "200" ] && ok "Grafana health" || bad "Grafana /api/health -> HTTP $code"
+fi
+
 echo
 [ $fail -eq 0 ] && echo "verify: PASS ($WEB)" || echo "verify: FAIL (see above; 'make doctor' gives more detail)"
 exit $fail

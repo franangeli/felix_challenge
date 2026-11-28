@@ -271,7 +271,7 @@
     },
     {
       "type": "timeseries",
-      "title": "Agent latency (ms) by provider",
+      "title": "Agent latency per node (ms)",
       "datasource": {
         "type": "grafana-postgresql-datasource",
         "uid": "postgres"
@@ -286,7 +286,7 @@
           "rawQuery": true,
           "editorMode": "code",
           "format": "time_series",
-          "rawSql": "SELECT created_at AS time, provider || '/' || model AS metric, latency_ms FROM ops.llm_call WHERE $__timeFilter(created_at) ORDER BY 1"
+          "rawSql": "SELECT started_at AS time, node AS metric, duration_ms FROM agent.span WHERE $__timeFilter(started_at) ORDER BY 1"
         }
       ],
       "gridPos": {

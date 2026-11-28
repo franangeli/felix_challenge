@@ -33,7 +33,9 @@ echo "Company News Tracker is up:"
 p=$(port frontend 3000 || true);        [ -n "$p" ] && echo "  App       http://localhost:$p"
 p=$(port api 8000 || true);             [ -n "$p" ] && echo "  API docs  http://localhost:$p/docs"
 p=$(port airflow 8080 || true); [ -n "$p" ] && echo "  Airflow   http://localhost:$p  (user admin, password = AIRFLOW_ADMIN_PASSWORD in .env)"
-p=$(port grafana 3000 || true);         [ -n "$p" ] && echo "  Grafana   http://localhost:$p  (user admin, password = GRAFANA_ADMIN_PASSWORD in .env)"
+p=$(port grafana 3000 || true)
+if [ -n "$p" ]; then echo "  Grafana   http://localhost:$p  (user admin, password = GRAFANA_ADMIN_PASSWORD in .env)"
+else echo "  Grafana   off (optional logs dashboard: make up-obs)"; fi
 p=$(port postgres 5432 || true);        [ -n "$p" ] && echo "  Postgres  localhost:$p"
 echo
 echo "Next: make verify (end-to-end check). With a NewsData key, news arrive with the first scheduled run;"
