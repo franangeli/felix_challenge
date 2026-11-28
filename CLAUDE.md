@@ -1,16 +1,16 @@
 # felix_challenge
 
-Take-home: Company News Tracker (collect news for 12 tickers from NewsData.io free plan, store, answer "what has the news said about X?"). Stack: Python 3.12 package `backend/` (newstracker), Airflow DAGs `airflow/`, Next.js `frontend/`, Postgres+pgvector, docker compose. See `README.md`; diagrams in `docs/diagrams/`.
+Take-home: Company News Tracker (collect news for 12 tickers from NewsData.io free plan, store, answer "what has the news said about X?"). Stack: Python 3.12 package `backend/` (newstracker), Airflow DAGs `airflow/`, Next.js `frontend/`, Postgres+pgvector, docker compose. See `README.md`; diagrams in `docs/diagrams/`. Installing or evaluating the app (not changing it)? Follow the runbook in `AGENTS.md`.
 
 ## Workflow: three stages
 Sources: Anthropic AI-native SDLC playbook + Collective AI "agentic development loop". Details: `docs/sdlc.md`.
 
 1. **Definition (human decides, agent interrogates).**
    - `/grill-me` first: agent asks questions until every design branch is resolved or explicitly deferred.
-   - Output: `intent/<slug>.md` -> `specs/<slug>.md`, shared vocabulary in `CONTEXT.md`, settled decisions in `docs/adr/`.
-   - Split the spec into vertical tickets in `tickets/<slug>/NN-name.md`. Each ticket is a thin end-to-end slice with a runnable acceptance criterion and a `Blocked by:` line. No acceptance criterion = it is an intent, not a ticket.
+   - Output: `docs/work/NN-<slug>/intent.md` -> `docs/work/NN-<slug>/spec.md`, shared vocabulary in `CONTEXT.md`, settled decisions in `docs/adr/`.
+   - Split the spec into vertical tickets in `docs/work/NN-<slug>/tickets/NN-name.md`. Each ticket is a thin end-to-end slice with a runnable acceptance criterion and a `Blocked by:` line. No acceptance criterion = it is an intent, not a ticket.
 2. **Agent loop (runs against gates until green).**
-   - Per ticket: plan mode -> `plans/<slug>-NN.md` accepted -> implement -> verify -> retry. Trivial fixes (typos, config) skip the plan.
+   - Per ticket: plan mode -> `docs/work/NN-<slug>/plans/NN.md` accepted -> implement -> verify -> retry. Trivial fixes (typos, config) skip the plan.
    - Never report done on your own word. A green gate run is the evidence.
 3. **Delivery (human reads a bounded artifact).**
    - Every ticket: own branch from `main` (`feat/NN-slug`, `fix/...`, `docs/...`, `chore/...`), Conventional Commits, PR with `gh pr create` linking the ticket. Never commit or push to `main` directly.
@@ -20,11 +20,12 @@ Sources: Anthropic AI-native SDLC playbook + Collective AI "agentic development 
 No code before an accepted plan, except trivial fixes.
 
 ## Commands
-- Run stack: `make up` (then `make demo` for data), status: `make doctor`
+- Run stack: `make setup` -> `make up` -> `make verify` (exit 0 = working). Diagnose: `make doctor`. Data: scheduled runs, or `make ingest` now
 - Backend test: `make test` (Docker, isolated `newstracker_test` DB) or `cd backend && uv run pytest`
 - Backend lint: `make lint` (ruff check + format check)
 - Frontend: `cd frontend && npx tsc --noEmit && npm run lint && npm run build`
 - Images: `make build`
+- Diagrams: `make diagrams` (edit `scripts/gen_diagrams.py`, never the SVGs)
 
 ## Verifying your work
 Run build, test and lint before reporting done. Paste the output.
@@ -35,7 +36,7 @@ Trust the gate, not the agent's report that it works.
 ## Standards that execute
 Prefer a rule a tool enforces over a sentence in this file. Order: deterministic gate first (hook, lint, type check, CI), judgment second (reviewer agents).
 - Local hooks can be skipped (`--no-verify`), so anything that must hold also runs in CI. A hook is fast feedback, not a control.
-- CI (`.github/workflows/ci.yml`): ruff + pytest against Postgres, non-interactive setup check.
+- CI (`.github/workflows/ci.yml`): ruff + pytest against Postgres, frontend type check + lint + build, non-interactive setup, and a compose smoke test (`make up` + `make verify` without keys).
 - When adding a rule, give it a short slug and a violation message that names its own rule and fix.
 
 ## Conventions

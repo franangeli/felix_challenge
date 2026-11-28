@@ -137,20 +137,20 @@ def loop():
 # ---------------------------------------------------------------- architecture.svg
 def arch():
     s = Svg(2400, 1640, "Architecture: frontend, serving, data, pipeline and observability",
-            "Next.js calls FastAPI. FastAPI runs a LangGraph agent that queries the gold layer in Postgres with SQL and pgvector and calls an LLM (OpenAI, Claude or Gemini). Airflow ingests NewsData.io every N minutes incrementally within a credit budget, transforms to silver and enriches to gold. Vector ships the logs of every service to Loki, visualized in Grafana.")
+            "Next.js (English/Spanish, plus the Agent Studio) calls FastAPI. FastAPI runs a LangGraph agent that queries the gold layer in Postgres with SQL and pgvector and calls an LLM (OpenAI, Claude or Gemini). Airflow ingests NewsData.io every N minutes incrementally within a credit budget, transforms to silver and enriches to gold. Vector ships the logs of every service to Loki, visualized in Grafana.")
     # 1 frontend
     s.zone(100, 50, 2200, 250, "1 · FRONTEND")
     s.card("user", 350, 115, "User", "browser", "card-soft", w=360, h=150)
-    s.card("next", 820, 115, "Next.js", "Tailwind · streaming", w=360, h=150)
+    s.card("next", 820, 115, "Next.js", "EN/ES · Felix design", w=360, h=150)
     s.edge("M 536,190 H 630")
-    s.text(1100, 175, "Digest, tone and sources · timeline", "note")
-    s.text(1100, 222, "Pipeline status and credits used", "note-mute")
+    s.text(1100, 175, "Overview · news board · digests with citations · reports", "note")
+    s.text(1100, 222, "Agent Studio (/studio): traces per node, prompt versions, metrics", "note-mute")
     s.edge("M 820,272 V 432")
     s.text(840, 326, "REST + SSE", "lbl-dark", anchor="start")
     # 2 serving
     s.zone(100, 340, 2200, 300, "2 · SERVING — FASTAPI + LANGGRAPH")
     s.card("api", 820, 440, "API", "FastAPI · pydantic", "card-hi", w=360, h=150)
-    s.card("agent", 1440, 440, "LangGraph agent", "router → retrieve → summarize → cite", w=640, h=150)
+    s.card("agent", 1440, 440, "LangGraph agent", "router → retrieve → summarize → verify", w=640, h=150)
     s.card("llm", 2060, 440, "LLM provider", "OpenAI · Claude · Gemini", "card-soft", w=420, h=150)
     s.edge("M 1006,515 H 1114")
     s.edge("M 1766,515 H 1844", "edge-dash")
@@ -159,7 +159,7 @@ def arch():
     s.text(1700, 676, "SQL + pgvector", "lbl-dark")
     # 3 data
     s.zone(100, 720, 2200, 260, "3 · DATA — POSTGRES + PGVECTOR")
-    s.card("onto", 360, 790, "ontology · ops", "alias · ledger", w=440, h=140)
+    s.card("onto", 360, 790, "ontology · ops · agent", "ledger · traces · prompts", w=440, h=140)
     s.card("bronze", 820, 790, "bronze", "raw JSON", w=360, h=140)
     s.card("silver", 1400, 790, "silver", "clean, deduplicated", w=360, h=140)
     s.card("gold", 1960, 790, "gold", "LLM-ready", "card-hi", w=360, h=140)
@@ -186,7 +186,7 @@ def arch():
     # 5 observability
     s.zone(100, 1390, 2200, 200, "5 · OBSERVABILITY")
     s.text(134, 1500, "JSON logs of every service → Vector → Loki → Grafana", "note")
-    s.text(134, 1548, "Credits, runs and agent latency from Postgres · searchable logs · Airflow UI", "note-mute")
+    s.text(134, 1548, "Grafana: credits, runs, agent latency · Airflow UI: DAG runs · Agent Studio: one trace per question", "note-mute")
     return s
 
 

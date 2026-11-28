@@ -182,7 +182,7 @@ def doctor(
             "data",
             True,
             f"bronze {counts[0]}, silver {counts[1]}, gold {counts[2]}"
-            + ("" if counts[2] else " -> run `make demo`"),
+            + ("" if counts[2] else " -> `make ingest` (or `make demo` without a key)"),
         )
     except Exception as exc:
         check("connection", False, f"{type(exc).__name__}: {str(exc)[:120]}")

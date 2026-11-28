@@ -15,7 +15,7 @@ Goal: reach a definition precise enough to write a spec. A wrong premise costs m
 5. Write outputs as you go, not at the end:
    - new term -> `CONTEXT.md`
    - settled, hard-to-reverse decision -> `docs/adr/NNNN-slug.md` (copy `0000-template.md`)
-   - the whole definition -> `intent/<slug>.md`
+   - the whole definition -> `docs/work/NN-<slug>/intent.md`
 
 ## Rules
 - Do not write code or a plan here. This skill ends at an accepted intent.
@@ -23,4 +23,4 @@ Goal: reach a definition precise enough to write a spec. A wrong premise costs m
 - If you cannot state an acceptance criterion for something, it is still an intent. Keep asking.
 
 ## Next
-After the user accepts the intent: write `specs/<slug>.md` (template in `specs/TEMPLATE.md`), then split it into vertical tickets (`tickets/TEMPLATE.md`).
+After the user accepts the intent: write `docs/work/NN-<slug>/spec.md` (template in `docs/work/_templates/spec.md`), then split it into vertical tickets (`docs/work/_templates/ticket.md`).

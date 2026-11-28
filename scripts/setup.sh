@@ -55,7 +55,7 @@ bold "Company News Tracker setup"
 echo
 
 bold "1/3 NewsData.io"
-info "Free key: https://newsdata.io/register (Dashboard -> API key). Enter to skip = demo mode only."
+info "Free key: https://newsdata.io/register (Dashboard -> API key). Enter to skip = no live news (make demo loads synthetic data)."
 ask NEWSDATA_API_KEY "NEWSDATA_API_KEY" "$(current NEWSDATA_API_KEY "")" secret
 echo
 
@@ -126,9 +126,9 @@ chmod 600 "$TARGET"
 trap - EXIT
 
 bold "Done: .env written (permissions 600, gitignored)."
-info "Live data:  $([ -n "$NEWSDATA_API_KEY" ] && echo yes || echo 'no (demo mode)')"
+info "Live data:  $([ -n "$NEWSDATA_API_KEY" ] && echo yes || echo 'no (no NewsData key)')"
 info "LLM:        $LLM_PROVIDER"
 info "Interval:   every $POLL_INTERVAL_MINUTES min"
 info "Studio:     http://localhost:3000/studio (password: ADMIN_PASSWORD in .env)"
 echo
-info "Next: make up   (then: make demo  to load sample data)"
+info "Next: make up   (then: make verify)"

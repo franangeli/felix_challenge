@@ -1,0 +1,17 @@
+# Work log
+
+The process behind the code ([docs/sdlc.md](../sdlc.md)), one folder per round, in order. Each folder reads top to bottom:
+
+1. `intent.md`: what we wanted and why, settled by interrogation (`/grill-me`).
+2. `spec.md`: requirements and acceptance criteria.
+3. `tickets/`: vertical slices, each with a runnable acceptance check (`README.md` is the index with status).
+4. `plans/NN.md`: the accepted plan for ticket NN, updated when the implementation diverged.
+
+| Round | Tickets | Summary |
+|---|---|---|
+| [01-news-tracker](01-news-tracker/) | 1-9 | The challenge end to end (tickets kept as one index) |
+| [02-relevance-rule](02-relevance-rule/) | 10-15 | Only link articles that are about the company; spend credits on relevant news |
+| [03-frontend-redesign](03-frontend-redesign/) | 16-20 | Felix design, EN/ES, mobile, board, reports |
+| [04-agent-studio](04-agent-studio/) | 21-25 | Traces per node, versioned prompts, metrics |
+
+Templates for a new round: [_templates/](_templates/). Architecture decisions live in [docs/adr/](../adr/).

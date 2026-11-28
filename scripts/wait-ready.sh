@@ -36,4 +36,5 @@ p=$(port airflow 8080 || true); [ -n "$p" ] && echo "  Airflow   http://localhos
 p=$(port grafana 3000 || true);         [ -n "$p" ] && echo "  Grafana   http://localhost:$p  (user admin, password = GRAFANA_ADMIN_PASSWORD in .env)"
 p=$(port postgres 5432 || true);        [ -n "$p" ] && echo "  Postgres  localhost:$p"
 echo
-echo "No data yet? Run: make demo"
+echo "Next: make verify (end-to-end check). With a NewsData key, news arrive with the first scheduled run;"
+echo "      make ingest fetches now. Without a key: make demo loads a labelled synthetic dataset."

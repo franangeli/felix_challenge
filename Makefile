@@ -3,7 +3,7 @@ SHELL := /bin/bash
 COMPOSE := docker compose
 
 .DEFAULT_GOAL := help
-.PHONY: help setup up down logs ps test lint migrate config reset build check-env demo ingest relink doctor
+.PHONY: help setup up down logs ps test lint migrate config reset build check-env demo ingest relink doctor verify diagrams
 
 help: ## Show available commands
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-10s\033[0m %s\n", $$1, $$2}'
@@ -36,7 +36,7 @@ migrate: check-env ## Apply database migrations
 config: check-env ## Validate .env and show effective configuration
 	@$(COMPOSE) run --rm --no-deps cli newstracker config
 
-demo: check-env ## Load the synthetic demo dataset (works without any API key)
+demo: check-env ## Optional: load a labelled synthetic dataset (for trying the UI without a NewsData key)
 	@$(COMPOSE) run --rm cli newstracker demo
 
 ingest: check-env ## Run one ingestion + transform + enrich now (outside the schedule)
@@ -48,11 +48,17 @@ relink: check-env ## Re-apply the relevance rule to stored articles (0 credits; 
 doctor: ## Check Docker, .env, services, database and data (LIVE=1 also tests API keys, 1 credit)
 	@bash scripts/doctor.sh
 
+verify: ## End-to-end smoke check of the running stack: services, API, the AMZN question, every page (exit 0 = PASS)
+	@bash scripts/verify.sh
+
 test: check-env ## Run backend tests in Docker (against the compose Postgres)
 	@$(COMPOSE) --profile test run --rm --build backend-test
 
 lint: ## Lint backend (needs uv locally)
 	@cd backend && uv run ruff check . && uv run ruff format --check .
+
+diagrams: ## Regenerate docs/diagrams/*.svg from scripts/gen_diagrams.py
+	@python3 scripts/gen_diagrams.py docs/diagrams
 
 reset: ## Delete ALL data (asks for confirmation)
 	@read -p "This deletes all stored news and runs. Type 'yes' to continue: " ans; \

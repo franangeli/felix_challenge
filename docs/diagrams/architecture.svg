@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 2400 1640" width="2400" height="1640" role="img" aria-labelledby="t d" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif">
   <title id="t">Architecture: frontend, serving, data, pipeline and observability</title>
-  <desc id="d">Next.js calls FastAPI. FastAPI runs a LangGraph agent that queries the gold layer in Postgres with SQL and pgvector and calls an LLM (OpenAI, Claude or Gemini). Airflow ingests NewsData.io every N minutes incrementally within a credit budget, transforms to silver and enriches to gold. Vector ships the logs of every service to Loki, visualized in Grafana.</desc>
+  <desc id="d">Next.js (English/Spanish, plus the Agent Studio) calls FastAPI. FastAPI runs a LangGraph agent that queries the gold layer in Postgres with SQL and pgvector and calls an LLM (OpenAI, Claude or Gemini). Airflow ingests NewsData.io every N minutes incrementally within a credit budget, transforms to silver and enriches to gold. Vector ships the logs of every service to Loki, visualized in Grafana.</desc>
 
   <defs>
     <marker id="ah-dark" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto-start-reverse" markerUnits="strokeWidth"><path class="m-dark" d="M 0,0 10,5 0,10 Z"/></marker>
@@ -48,10 +48,10 @@
   <text class="sub" x="350" y="241">browser</text>
   <rect class="card" x="640" y="115" rx="14" width="360" height="150"/>
   <text class="title" x="820" y="195">Next.js</text>
-  <text class="sub" x="820" y="241">Tailwind · streaming</text>
+  <text class="sub" x="820" y="241">EN/ES · Felix design</text>
   <path class="edge" d="M 536,190 H 630"/>
-  <text class="note" x="1100" y="175">Digest, tone and sources · timeline</text>
-  <text class="note-mute" x="1100" y="222">Pipeline status and credits used</text>
+  <text class="note" x="1100" y="175">Overview · news board · digests with citations · reports</text>
+  <text class="note-mute" x="1100" y="222">Agent Studio (/studio): traces per node, prompt versions, metrics</text>
   <path class="edge" d="M 820,272 V 432"/>
   <text class="lbl-dark" x="840" y="326" style="text-anchor:start">REST + SSE</text>
   <rect class="zone" x="100" y="340" rx="16" width="2200" height="300"/>
@@ -61,7 +61,7 @@
   <text class="sub" x="820" y="566">FastAPI · pydantic</text>
   <rect class="card" x="1120" y="440" rx="14" width="640" height="150"/>
   <text class="title" x="1440" y="520">LangGraph agent</text>
-  <text class="sub" x="1440" y="566">router → retrieve → summarize → cite</text>
+  <text class="sub" x="1440" y="566">router → retrieve → summarize → verify</text>
   <rect class="card-soft" x="1850" y="440" rx="14" width="420" height="150"/>
   <text class="title" x="2060" y="520">LLM provider</text>
   <text class="sub" x="2060" y="566">OpenAI · Claude · Gemini</text>
@@ -72,8 +72,8 @@
   <rect class="zone" x="100" y="720" rx="16" width="2200" height="260"/>
   <text class="zone-label" x="134" y="771">3 · DATA — POSTGRES + PGVECTOR</text>
   <rect class="card" x="140" y="790" rx="14" width="440" height="140"/>
-  <text class="title" x="360" y="862">ontology · ops</text>
-  <text class="sub" x="360" y="916">alias · ledger</text>
+  <text class="title" x="360" y="862">ontology · ops · agent</text>
+  <text class="sub" x="360" y="916">ledger · traces · prompts</text>
   <rect class="card" x="640" y="790" rx="14" width="360" height="140"/>
   <text class="title" x="820" y="862">bronze</text>
   <text class="sub" x="820" y="916">raw JSON</text>
@@ -112,5 +112,5 @@
   <rect class="zone" x="100" y="1390" rx="16" width="2200" height="200"/>
   <text class="zone-label" x="134" y="1441">5 · OBSERVABILITY</text>
   <text class="note" x="134" y="1500">JSON logs of every service → Vector → Loki → Grafana</text>
-  <text class="note-mute" x="134" y="1548">Credits, runs and agent latency from Postgres · searchable logs · Airflow UI</text>
+  <text class="note-mute" x="134" y="1548">Grafana: credits, runs, agent latency · Airflow UI: DAG runs · Agent Studio: one trace per question</text>
 </svg>
