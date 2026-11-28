@@ -110,7 +110,7 @@ function Answer({ r }: { r: AskResponse }) {
       <Card className="space-y-4">
         <div className="flex flex-wrap items-center gap-2 text-xs text-muted">
           {r.tone && <ToneBadge label={r.tone.label} score={r.tone.score} />}
-          <span>{r.route === "company_digest" ? "Company digest" : "Free question"}</span>
+          <span>{r.route === "company_digest" ? "Company digest" : r.route === "out_of_scope" ? "Out of scope" : "Free question"}</span>
           <span>· last {r.period_days} day(s)</span>
           <span>· {r.provider === "none" ? "extractive summary (no LLM key)" : `${r.provider} / ${r.model}`}</span>
         </div>
