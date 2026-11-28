@@ -97,7 +97,14 @@ while :; do
 done
 echo
 
-PROMPTED=" NEWSDATA_API_KEY LLM_PROVIDER OPENAI_API_KEY ANTHROPIC_API_KEY GOOGLE_API_KEY POLL_INTERVAL_MINUTES "
+bold "Agent Studio"
+info "Password for http://localhost:3000/studio (traces, prompt editor). Enter = keep current or generate one."
+ADMIN_PASSWORD="$(current ADMIN_PASSWORD "")"
+ask ADMIN_PASSWORD "ADMIN_PASSWORD" "$ADMIN_PASSWORD" secret
+[ -z "$ADMIN_PASSWORD" ] || [ "$ADMIN_PASSWORD" = "__generate__" ] && ADMIN_PASSWORD="$(gen_secret)"
+echo
+
+PROMPTED=" NEWSDATA_API_KEY LLM_PROVIDER OPENAI_API_KEY ANTHROPIC_API_KEY GOOGLE_API_KEY POLL_INTERVAL_MINUTES ADMIN_PASSWORD "
 
 while IFS= read -r line || [ -n "$line" ]; do
   case "$line" in
@@ -122,5 +129,6 @@ bold "Done: .env written (permissions 600, gitignored)."
 info "Live data:  $([ -n "$NEWSDATA_API_KEY" ] && echo yes || echo 'no (demo mode)')"
 info "LLM:        $LLM_PROVIDER"
 info "Interval:   every $POLL_INTERVAL_MINUTES min"
+info "Studio:     http://localhost:3000/studio (password: ADMIN_PASSWORD in .env)"
 echo
 info "Next: make up   (then: make demo  to load sample data)"

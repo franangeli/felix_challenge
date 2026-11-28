@@ -6,12 +6,52 @@ import uuid
 from datetime import datetime
 from typing import Any, Literal
 
-from fastapi import APIRouter, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
+from pydantic import BaseModel
 from sqlalchemy import text
 
+from newstracker.api import studio_auth
+from newstracker.config import get_settings
 from newstracker.db import get_engine
+from newstracker.logging import get_logger
 
-router = APIRouter(prefix="/api/studio", tags=["studio"])
+log = get_logger(__name__)
+
+# Login and status are open; every other route needs a session token (ADR 0011).
+public = APIRouter(prefix="/api/studio", tags=["studio"])
+router = APIRouter(prefix="/api/studio", tags=["studio"], dependencies=[Depends(studio_auth.require_studio)])
+
+
+class LoginRequest(BaseModel):
+    password: str
+
+
+@public.get("/status")
+def studio_status() -> dict[str, Any]:
+    return {"enabled": studio_auth.enabled(get_settings())}
+
+
+@public.post("/login")
+def login(body: LoginRequest, request: Request) -> dict[str, Any]:
+    settings = get_settings()
+    if not studio_auth.enabled(settings):
+        raise HTTPException(503, "Agent Studio is disabled: set ADMIN_PASSWORD with `make setup`.")
+    # Connection IP, not X-Forwarded-For: a client could forge that header to dodge the limit.
+    client = request.client.host if request.client else "unknown"
+    studio_auth.check_rate(client)
+    if not studio_auth.password_ok(body.password, settings):
+        studio_auth.record_failure(client)
+        log.warning("studio.login_failed", client=client)
+        raise HTTPException(401, "Wrong password.")
+    token, expires = studio_auth.issue_token(settings)
+    log.info("studio.login", client=client)
+    return {"token": token, "expires_at": expires}
+
+
+@router.get("/session")
+def session() -> dict[str, bool]:
+    return {"ok": True}
+
 
 RUN_COLUMNS = """run_id, created_at, question, lang, route, status, companies, topics, period_days, total_ms,
     input_tokens, output_tokens, cost_usd, provider, model, prompt_version, params_version, is_draft,

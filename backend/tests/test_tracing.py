@@ -170,7 +170,15 @@ def test_ask_persists_run_and_spans_and_api_reads_them(monkeypatch):
 
     import newstracker.api.main as api
 
+    from newstracker.api import studio_auth
+    from newstracker.config import get_settings
+
+    monkeypatch.setenv("ADMIN_PASSWORD", "pw")
+    get_settings.cache_clear()
+    studio_auth._failures.clear()
     client = TestClient(api.app)
+    token = client.post("/api/studio/login", json={"password": "pw"}).json()["token"]
+    client.headers["X-Studio-Token"] = token
     listed = client.get("/api/studio/runs", params={"q": "AMZN"}).json()["items"]
     assert any(r["run_id"] == resp.run_id for r in listed)
     detail = client.get(f"/api/studio/runs/{resp.run_id}").json()

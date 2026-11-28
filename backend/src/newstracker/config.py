@@ -58,6 +58,11 @@ class Settings(BaseSettings):
     google_api_key: SecretStr | None = None
     embedding_model: str = "BAAI/bge-small-en-v1.5"
 
+    # Agent Studio (ADR 0011): empty password disables the Studio
+    admin_password: SecretStr | None = None
+    studio_secret: SecretStr | None = None
+    studio_session_hours: int = Field(default=12, ge=1, le=168)
+
     # Logging
     log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR"] = "INFO"
     log_format: Literal["json", "console"] = "json"
@@ -68,6 +73,8 @@ class Settings(BaseSettings):
         "openai_api_key",
         "anthropic_api_key",
         "google_api_key",
+        "admin_password",
+        "studio_secret",
         "llm_model",
         "database_url_override",
         mode="before",
