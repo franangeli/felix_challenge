@@ -18,6 +18,7 @@ from newstracker.agent.providers import SummarizeFn
 from newstracker.agent.router import route_question
 from newstracker.agent.schemas import Article, Bullet, Digest, Usage
 from newstracker.agent.summarize import aggregate_tone, build_prompt, extractive_digest
+from newstracker.agent.tracing import traced
 from newstracker.enrich.embeddings import Embedder
 from newstracker.ontology.model import Ontology
 
@@ -44,6 +45,10 @@ class AgentState(TypedDict, total=False):
     attempts: int
     warnings: list[str]
     usage: list[Usage]
+    prompt: str
+    raw_response: str
+    trace: Any  # agent.tracing.Tracer for this run (ADR 0011)
+    gate_candidates: list[Article]
 
 
 def build_graph(
@@ -98,7 +103,13 @@ def build_graph(
         if state["route"] == "free_question" and not state["companies"] and not state["topics"]:
             best = max((a.similarity or 0.0 for a in arts), default=0.0)
             if best < retrieval.RELEVANCE_MIN:
-                return {"articles": [], "days": days, "route": "out_of_scope", "warnings": warnings}
+                return {
+                    "articles": [],
+                    "days": days,
+                    "route": "out_of_scope",
+                    "warnings": warnings,
+                    "gate_candidates": arts,  # kept for the trace: what would have been cited
+                }
         if not arts:
             warnings.append("No stored articles match this question yet.")
         return {"articles": arts, "days": days, "warnings": warnings}
@@ -142,7 +153,13 @@ def build_graph(
             output_tokens=result.output_tokens,
             latency_ms=result.latency_ms,
         )
-        return {"digest": result.digest, "attempts": attempts, "usage": [*state.get("usage", []), usage]}
+        return {
+            "digest": result.digest,
+            "attempts": attempts,
+            "usage": [*state.get("usage", []), usage],
+            "prompt": prompt,
+            "raw_response": result.raw or result.digest.model_dump_json(indent=1),
+        }
 
     def verify_citations(state: AgentState) -> dict[str, Any]:
         valid = {a.ref for a in state["articles"]}
@@ -172,10 +189,10 @@ def build_graph(
         return "summarize" if state.get("feedback") else END
 
     g = StateGraph(AgentState)
-    g.add_node("router", router)
-    g.add_node("retrieve", retrieve)
-    g.add_node("summarize", summarize)
-    g.add_node("verify_citations", verify_citations)
+    g.add_node("router", traced("router", router))
+    g.add_node("retrieve", traced("retrieve", retrieve))
+    g.add_node("summarize", traced("summarize", summarize))
+    g.add_node("verify_citations", traced("verify_citations", verify_citations))
     g.add_edge(START, "router")
     g.add_edge("router", "retrieve")
     g.add_edge("retrieve", "summarize")

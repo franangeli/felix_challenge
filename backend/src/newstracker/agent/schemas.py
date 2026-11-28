@@ -62,6 +62,7 @@ class AskRequest(BaseModel):
 
 
 class AskResponse(BaseModel):
+    run_id: str | None = None  # trace id in the Agent Studio (ADR 0011)
     question: str
     route: Route
     companies: list[str]

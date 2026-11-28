@@ -2,7 +2,7 @@
 
 - Spec: specs/agent-studio.md (R1, R3.1-2)
 - Blocked by: none
-- Status: todo
+- Status: done
 
 ## Slice
 Ask a question; `agent.run` and `agent.span` hold the run with one span per executed node (inputs, outputs, prompt, raw response, tokens, timings), readable through the API.

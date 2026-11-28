@@ -1,16 +1,17 @@
-"""Agent facade used by the API: run the graph, shape the response, log LLM usage."""
+"""Agent facade used by the API: run the graph, shape the response, persist the trace (ADR 0011)."""
 
 from __future__ import annotations
 
-import uuid
 from collections.abc import Iterator
 from typing import Any
 
-from sqlalchemy import Engine, text
+from sqlalchemy import Engine
 
 from newstracker.agent.graph import build_graph, final_tone
 from newstracker.agent.providers import SummarizeFn, structured_summarizer
-from newstracker.agent.schemas import AskResponse, Usage
+from newstracker.agent.schemas import AskResponse
+from newstracker.agent.summarize import PROMPT_VERSION
+from newstracker.agent.tracing import Tracer, persist
 from newstracker.config import Settings
 from newstracker.enrich.embeddings import get_embedder
 from newstracker.logging import get_logger
@@ -60,51 +61,38 @@ class NewsAgent:
             usage=state.get("usage", []),
         )
 
-    def ask(self, question: str) -> AskResponse:
-        request_id = str(uuid.uuid4())
-        state = self.graph.invoke({"question": question})
-        resp = self._response(state)
-        self._log_usage(request_id, resp.usage)
+    def ask(self, question: str, lang: str | None = None) -> AskResponse:
+        tracer = Tracer(question=question, lang=lang, prompt_version=PROMPT_VERSION)
+        try:
+            state = self.graph.invoke({"question": question, "trace": tracer})
+            resp = self._response(state).model_copy(update={"run_id": str(tracer.run_id)})
+        except Exception as exc:
+            persist(self.engine, tracer, None, error=f"{type(exc).__name__}: {exc}"[:2000])
+            raise
+        persist(self.engine, tracer, resp)
         log.info(
             "agent.answered",
-            request_id=request_id,
+            run_id=str(tracer.run_id),
             route=resp.route,
             companies=resp.companies,
             articles=len(state.get("articles", [])),
             provider=self.provider,
+            total_ms=tracer.elapsed_ms(),
         )
         return resp
 
-    def stream(self, question: str) -> Iterator[dict[str, Any]]:
+    def stream(self, question: str, lang: str | None = None) -> Iterator[dict[str, Any]]:
         """Yields {"event": "node", "node": name} per graph step, then {"event": "result", "data": ...}."""
-        request_id = str(uuid.uuid4())
-        state: dict[str, Any] = {"question": question}
-        for update in self.graph.stream(state, stream_mode="updates"):
-            for node, delta in update.items():
-                state.update(delta or {})
-                yield {"event": "node", "node": node}
-        resp = self._response(state)
-        self._log_usage(request_id, resp.usage)
-        yield {"event": "result", "data": resp.model_dump(mode="json")}
-
-    def _log_usage(self, request_id: str, usage: list[Usage]) -> None:
-        if not usage:
-            return
+        tracer = Tracer(question=question, lang=lang, prompt_version=PROMPT_VERSION)
+        state: dict[str, Any] = {"question": question, "trace": tracer}
         try:
-            with self.engine.begin() as conn:
-                for u in usage:
-                    conn.execute(
-                        text("""INSERT INTO ops.llm_call (request_id, node, provider, model, input_tokens,
-                                    output_tokens, latency_ms) VALUES (:r, :n, :p, :m, :i, :o, :l)"""),
-                        {
-                            "r": request_id,
-                            "n": u.node,
-                            "p": u.provider,
-                            "m": u.model,
-                            "i": u.input_tokens,
-                            "o": u.output_tokens,
-                            "l": u.latency_ms,
-                        },
-                    )
-        except Exception as exc:  # usage logging must never break an answer
-            log.warning("agent.usage_log_failed", error=str(exc)[:200])
+            for update in self.graph.stream(state, stream_mode="updates"):
+                for node, delta in update.items():
+                    state.update(delta or {})
+                    yield {"event": "node", "node": node}
+            resp = self._response(state).model_copy(update={"run_id": str(tracer.run_id)})
+        except Exception as exc:
+            persist(self.engine, tracer, None, error=f"{type(exc).__name__}: {exc}"[:2000])
+            raise
+        persist(self.engine, tracer, resp)
+        yield {"event": "result", "data": resp.model_dump(mode="json")}
