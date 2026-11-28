@@ -66,6 +66,8 @@ class Ontology(BaseModel):
     query_groups: dict[str, QueryGroup]
     companies: list[Company]
     topics: list[Topic]
+    # Developer how-to platforms: they name AWS/Google in titles but are not news about the company.
+    excluded_sources: list[str] = []
 
     @model_validator(mode="after")
     def _consistent(self) -> Ontology:
@@ -90,7 +92,12 @@ class Ontology(BaseModel):
 
 def parse_ontology(raw: dict) -> Ontology:
     groups = {slug: QueryGroup(slug=slug, **g) for slug, g in raw["query_groups"].items()}
-    return Ontology(query_groups=groups, companies=raw["companies"], topics=raw["topics"])
+    return Ontology(
+        query_groups=groups,
+        companies=raw["companies"],
+        topics=raw["topics"],
+        excluded_sources=raw.get("excluded_sources", []),
+    )
 
 
 @lru_cache

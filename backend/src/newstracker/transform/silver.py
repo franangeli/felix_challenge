@@ -101,7 +101,9 @@ def run_transform(engine: Engine, batch_size: int = 1000) -> TransformSummary:
             if dup:
                 summary.duplicates += 1
             else:
-                matches = resolve_entities(onto, rec["title"], rec["description"], rec["keywords"])
+                matches = resolve_entities(
+                    onto, rec["title"], rec["description"], rec["keywords"], rec["source_id"]
+                )
                 for m in matches:
                     conn.execute(
                         text(

@@ -67,14 +67,14 @@ def run_relink(engine: Engine, embedder: Embedder) -> RelinkSummary:
                 tuple(sorted(r.matched_terms or [])),
             )
         rows = conn.execute(
-            text("""SELECT article_id, title, description, keywords FROM silver.article
+            text("""SELECT article_id, title, description, keywords, source_id FROM silver.article
                     WHERE duplicate_of IS NULL ORDER BY article_id FOR UPDATE""")
         ).all()
         for r in rows:
             summary.articles += 1
             new: Links = {
                 company_ids[m.company_slug]: (round(m.confidence, 3), tuple(sorted(m.matched_terms)))
-                for m in resolve_entities(onto, r.title, r.description, r.keywords)
+                for m in resolve_entities(onto, r.title, r.description, r.keywords, r.source_id)
             }
             old = old_links.get(r.article_id, {})
             summary.linked_before += bool(old)
