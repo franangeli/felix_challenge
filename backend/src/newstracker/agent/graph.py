@@ -18,7 +18,7 @@ from newstracker.agent import retrieval
 from newstracker.agent.providers import SummarizeFn
 from newstracker.agent.router import route_question
 from newstracker.agent.schemas import Article, Bullet, Digest, Usage
-from newstracker.agent.summarize import aggregate_tone, build_prompt, extractive_digest
+from newstracker.agent.summarize import aggregate_tone, build_prompt, clean_digest, extractive_digest
 from newstracker.agent.tracing import traced
 from newstracker.enrich.embeddings import Embedder
 from newstracker.ontology.model import Ontology
@@ -207,7 +207,7 @@ def build_graph(
             latency_ms=result.latency_ms,
         )
         return {
-            "digest": result.digest,
+            "digest": clean_digest(result.digest),
             "attempts": attempts,
             "usage": [*state.get("usage", []), usage],
             "prompt": prompt,

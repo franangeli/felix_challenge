@@ -187,3 +187,26 @@ def test_graph_passes_language_to_the_llm_prompt(monkeypatch):
     graph = build_graph(None, load_ontology(), lambda: None, fake, "fake", "m")
     graph.invoke({"question": "What has the news said about AMZN?", "lang": "es"})
     assert seen[0].startswith("IMPORTANT: write your whole answer in Spanish")
+
+
+def test_inline_citation_markers_are_stripped(monkeypatch):
+    """Citations render as chips; '[1, 2]' left in the text duplicates them."""
+    from newstracker.agent import retrieval
+
+    monkeypatch.setattr(retrieval, "retrieve_digest", lambda *a, **k: [art(1), art(2)])
+
+    def fake_llm(prompt: str) -> LLMResult:
+        bullets = [Bullet(topic="earnings", text="Stake raised by 4.9% [1, 2].", citations=[1, 2])]
+        return LLMResult(
+            Digest(overview="Shares rose [1][2]. Deals [2].", bullets=bullets, tone_rationale="r [1]"),
+            1,
+            1,
+            1,
+        )
+
+    graph = build_graph(None, load_ontology(), lambda: None, fake_llm, "fake", "fake-1")
+    d = graph.invoke({"question": "What has the news said about AMZN?"})["digest"]
+    assert d.overview == "Shares rose. Deals."
+    assert d.bullets[0].text == "Stake raised by 4.9%."
+    assert d.bullets[0].citations == [1, 2]
+    assert d.tone_rationale == "r"
