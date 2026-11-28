@@ -2,7 +2,7 @@
 
 - Spec: specs/agent-studio.md (R3.3-4)
 - Blocked by: 22
-- Status: todo
+- Status: done
 
 ## Slice
 In `/studio` the owner filters runs and opens one to see the node graph, the waterfall and each node's input/output, including the exact prompt and the relevance gate.
