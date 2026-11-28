@@ -60,3 +60,17 @@ def test_term_in_two_lists_is_rejected():
     c["weak"] = [*c.get("weak", []), c["aliases"][0]]
     with pytest.raises(ValueError, match="in more than one list"):
         parse_ontology(raw)
+
+
+def test_search_field_follows_volume():
+    for slug, g in load_ontology().query_groups.items():
+        assert g.field == ("title" if g.volume == "high" else "meta"), slug
+
+
+def test_queries_avoid_bare_weak_terms():
+    """ADR 0009: queries use unambiguous forms ("Alphabet Inc", not Alphabet)."""
+    onto = load_ontology()
+    for slug, g in onto.query_groups.items():
+        parts = {p.strip().strip('"').casefold() for p in g.query.split(" OR ")}
+        weak = {w.casefold() for c in onto.companies_in_group(slug) for w in c.weak}
+        assert not parts & weak, (slug, parts & weak)

@@ -76,6 +76,9 @@ def _int_header(resp: httpx.Response, name: str) -> int | None:
         return None
 
 
+SEARCH_PARAMS = {"title": "qInTitle", "meta": "qInMeta"}
+
+
 class NewsDataClient:
     def __init__(self, api_key: str, base_url: str, timeout: float = 20.0, transport=None):
         self._client = httpx.Client(
@@ -100,8 +103,14 @@ class NewsDataClient:
         wait=wait_exponential(multiplier=1, min=1, max=8),
         reraise=True,
     )
-    def latest(self, query: str, page: str | None = None, language: str = "en") -> LatestPage:
-        params: dict[str, Any] = {"q": query, "language": language, "size": 10}
+    def latest(
+        self, query: str, page: str | None = None, language: str = "en", field: str = "meta"
+    ) -> LatestPage:
+        """Search titles (`field="title"` -> qInTitle) or title + description + keywords (qInMeta).
+
+        Full-text `q` is never sent: it returns articles that mention the company in passing (ADR 0009).
+        """
+        params: dict[str, Any] = {SEARCH_PARAMS[field]: query, "language": language, "size": 10}
         if page:
             params["page"] = page
         try:

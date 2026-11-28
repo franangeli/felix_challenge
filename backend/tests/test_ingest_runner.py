@@ -70,6 +70,8 @@ def test_run_writes_bronze_ledger_and_is_incremental(monkeypatch):
         assert conn.execute(text("select sum(credits) from ops.credit_ledger")).scalar() == first.credits
         params = conn.execute(text("select params from bronze.api_response limit 1")).scalar()
         assert "apikey" not in params and params["size"] == 10
+        all_params = conn.execute(text("select params from bronze.api_response")).scalars().all()
+        assert all("q" not in p and ("qInTitle" in p or "qInMeta" in p) for p in all_params)
 
     with NewsDataClient("k", BASE) as c:
         second = run_ingestion(engine, s, c, now=now.replace(hour=13))

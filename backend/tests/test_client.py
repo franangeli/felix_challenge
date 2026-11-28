@@ -31,6 +31,7 @@ def test_success_uses_header_auth_and_parses():
     assert req.headers["X-ACCESS-KEY"] == "secret-key"
     assert "apikey" not in str(req.url)
     assert req.url.params["size"] == "10" and req.url.params["language"] == "en"
+    assert req.url.params["qInMeta"] == "Nvidia" and "q" not in req.url.params
     assert page.results[0]["article_id"] == "x" and page.next_page == "123"
     assert page.api_remaining == 150 and page.credits == 1
 
@@ -90,3 +91,16 @@ def test_unprocessable_is_bad_request():
     with pytest.raises(BadRequestError) as exc:
         client().latest("x" * 200)
     assert exc.value.code == "UnsupportedQueryLength"
+
+
+@pytest.mark.parametrize("field, param", [("title", "qInTitle"), ("meta", "qInMeta")])
+@respx.mock
+def test_search_field_selects_param(field, param):
+    """ADR 0009: never the full-text `q`, which returns articles that only mention the company in passing."""
+    route = respx.get(f"{BASE}/latest").mock(
+        return_value=httpx.Response(200, json={"status": "success", "results": []})
+    )
+    page = client().latest('"Alphabet Inc" OR Google', field=field)
+    params = route.calls.last.request.url.params
+    assert params[param] == '"Alphabet Inc" OR Google' and "q" not in params
+    assert page.params[param] == '"Alphabet Inc" OR Google'

@@ -2,7 +2,7 @@
 
 - Spec: specs/relevance-rule.md (R3)
 - Blocked by: none
-- Status: todo
+- Status: done
 
 ## Slice
 A scheduled ingest sends `qInTitle` for high-volume groups and `qInMeta` for low-volume ones, with unambiguous queries, and stores the param in bronze.
