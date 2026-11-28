@@ -91,7 +91,7 @@ export function Sidebar({ companies }: { companies: ShellCompany[] }) {
         {t.nav.companies}
       </SectionLabel>
       <div className="-mx-1 flex-1 space-y-0.5 overflow-y-auto px-1">
-        {companies.map((c, i) => {
+        {companies.map((c) => {
           const href = `/company/${encodeURIComponent(c.ticker)}`;
           const active = isActive(pathname, href);
           return (
@@ -105,7 +105,7 @@ export function Sidebar({ companies }: { companies: ShellCompany[] }) {
                 active ? "bg-stone" : "hover:bg-stone/70",
               )}
             >
-              <TickerBadge ticker={c.ticker} index={i} />
+              <TickerBadge ticker={c.ticker} />
               {!collapsed && (
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-sm font-medium text-slate">{c.name}</span>

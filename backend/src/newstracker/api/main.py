@@ -16,6 +16,7 @@ from sqlalchemy import text
 from newstracker import __version__
 from newstracker.agent.schemas import AskRequest, AskResponse
 from newstracker.agent.service import NewsAgent
+from newstracker.api.overview import build_overview
 from newstracker.config import get_settings
 from newstracker.db import get_engine
 from newstracker.logging import configure_logging, get_logger
@@ -174,6 +175,13 @@ def company_timeline(ticker: str, days: int = Query(30, ge=1, le=90)) -> list[di
         slug=c.slug,
         days=days,
     )
+
+
+@app.get("/api/overview", tags=["companies"])
+def overview() -> dict[str, Any]:
+    """Dashboard data: KPIs with deltas, 14-day volume, tone by company, highlighted story, feed, leaderboard."""
+    with get_engine().connect() as conn:
+        return build_overview(conn, settings)
 
 
 @app.get("/api/status", tags=["ops"])
