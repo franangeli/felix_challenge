@@ -16,5 +16,6 @@ Exceptions: round 01 predates the per-ticket files, so its tickets live only in 
 | [03-frontend-redesign](03-frontend-redesign/) | 16-20 | Felix design, EN/ES, mobile, board, reports |
 | [04-agent-studio](04-agent-studio/) | 21-25 | Traces per node, versioned prompts, metrics |
 | [05-ux-review](05-ux-review/) | - | 18 fixes from reviewing the app as the challenge reviewer (one intent, one PR) |
+| [06-terminal-installer](06-terminal-installer/) | - | `make install`: one guided, animated install from clone to open dashboard (intent) |
 
 Templates for a new round: [_templates/](_templates/). Architecture decisions live in [docs/adr/](../adr/).
