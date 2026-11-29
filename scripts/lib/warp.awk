@@ -1,6 +1,6 @@
 # Build screen: hyperspace starfield behind a progress card.
 # Reads STATE (written atomically by scripts/install.sh) every frame:
-#   phase <text> | steps <done> <seen> | elapsed <s> | svc <name> <state> <secs> | end
+#   phase <text> | steps <done> <seen> | elapsed <s> | eta <text> | svc <name> <state> <secs> | end
 # -v W H STATE STARS COLOR TRUE
 function readstate(  line, a, n) {
   nsvc = 0; ended = 0
@@ -9,6 +9,7 @@ function readstate(  line, a, n) {
     if (a[1] == "phase") { phase = substr(line, 7) }
     else if (a[1] == "steps") { sdone = a[2] + 0; sseen = a[3] + 0 }
     else if (a[1] == "elapsed") { elapsed = a[2] + 0 }
+    else if (a[1] == "eta") { eta = substr(line, 5) }
     else if (a[1] == "svc") { nsvc++; sn[nsvc] = a[2]; ss[nsvc] = a[3]; st[nsvc] = a[4] }
     else if (a[1] == "end") { ended = 1 }
   }
@@ -22,12 +23,17 @@ function card(f,  bx, by, cw, chh, c, x, y, k, fw, i, lab, s, colr, sp) {
   sp = DOT[f % 8 + 1]
   put(bx + 2, by + 1, (ended ? "✓" : sp), c rgb(ended ? 96 : 241, ended ? 208 : 157, ended ? 111 : 56))
   puts(bx + 4, by + 1, phase, c "\033[1m" rgb(230, 235, 230))
-  puts(bx + cw - 2 - length(dur(elapsed)), by + 1, dur(elapsed), c rgb(150, 165, 160))
-  fw = sseen > 0 ? int(sdone * 30 / sseen) : 0
-  if (phase !~ /^building/) fw = 30
+  lab = ended ? dur(elapsed) : dur(elapsed) "  " eta
+  puts(bx + cw - 2 - length(lab), by + 1, lab, c rgb(150, 165, 160))
+  if (phase ~ /^building/) {
+    fw = sseen > 0 ? int(sdone * 30 / sseen) : 0
+    lab = sseen > 0 ? sprintf("%d/%d steps", sdone, sseen) : ""
+  } else {
+    for (i = 1; i <= nsvc; i++) if (ss[i] == "ready" || ss[i] == "done") k++
+    fw = nsvc > 0 ? int(k * 30 / nsvc) : 0
+    lab = sprintf("%d/%d ready", k, nsvc)
+  }
   for (k = 0; k < 30; k++) put(bx + 2 + k, by + 2, (k < fw ? "█" : "░"), c (k < fw ? rgb(96, 208, 111) : rgb(40, 70, 65)))
-  lab = sseen > 0 ? sprintf("%d/%d steps", sdone, sseen) : ""
-  if (phase !~ /^building/) lab = "images ready"
   puts(bx + 33, by + 2, lab, c rgb(150, 165, 160))
   for (i = 1; i <= nsvc; i++) {
     y = by + 3 + i; s = ss[i]
