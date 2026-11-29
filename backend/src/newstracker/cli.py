@@ -230,6 +230,59 @@ def doctor(
         raise typer.Exit(code=1)
 
 
+@app.command("probe")
+def probe() -> None:
+    """Check the NewsData key with one call through the credit ledger (1 credit). Used by `make install`.
+
+    Prints `ok|fail|skipped <detail>` (or `nokey`). Exit 0 = key works or check skipped by the caps,
+    1 = key rejected or API error, 2 = no key configured.
+    """
+    settings = _bootstrap("probe")
+    if settings.newsdata_api_key is None:
+        typer.echo("nokey NEWSDATA_API_KEY is not set")
+        raise typer.Exit(code=2)
+    from newstracker.db import get_engine
+    from newstracker.ingest.client import NewsDataClient
+    from newstracker.ingest.runner import probe_newsdata
+    from newstracker.install_info import credits_today
+
+    with NewsDataClient(
+        settings.newsdata_api_key.get_secret_value(),
+        settings.newsdata_base_url,
+        settings.newsdata_timeout_seconds,
+    ) as client:
+        result = probe_newsdata(get_engine(), settings, client)
+    word = "ok" if result.ok and result.called else ("skipped" if result.ok else "fail")
+    used = credits_today(get_engine())
+    typer.echo(f"{word} {result.detail}; {used}/{settings.daily_budget} credits used today")
+    if not result.ok:
+        raise typer.Exit(code=1)
+
+
+@app.command("plan")
+def plan() -> None:
+    """Credits the next ingest run may spend (upper bound from the planner). No API call, 0 credits."""
+    settings = _bootstrap("plan")
+    from newstracker.db import get_engine
+    from newstracker.install_info import planned_credits
+
+    n, reason = planned_credits(get_engine(), settings)
+    typer.echo(f"credits {n} {reason}")
+
+
+@app.command("stats")
+def stats() -> None:
+    """Funnel, credits and per-company counts as plain lines (`funnel`, `credits`, `company`). 0 credits."""
+    settings = _bootstrap("stats")
+    from newstracker.db import get_engine
+    from newstracker.install_info import credits_today, install_stats, stats_lines
+
+    engine = get_engine()
+    funnel, companies = install_stats(engine)
+    for line in stats_lines(funnel, companies, credits_today(engine), settings.daily_budget):
+        typer.echo(line)
+
+
 @app.command("config")
 def show_config() -> None:
     """Validate .env and print the effective (non-secret) configuration."""

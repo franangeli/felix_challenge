@@ -43,3 +43,5 @@ One name per idea. Use these terms in code, tickets, commits and reviews. Add a 
 | Source tier | Reach of the source from NewsData `source_priority`: major, mid, long tail, or `own` (the company's own site). |
 | Funnel | `/status` view: fetched → unique → about a tracked company → news, with the reason for each drop. |
 | Retag | `make retag`: re-apply the topic taxonomy to stored articles, 0 credits. |
+| Guided install | `make install` / `./install.sh`: checks, questions, build, key checks, first data, verify. Rich terminal UI on a TTY, plain lines otherwise. |
+| Plain mode | Installer output without escapes or prompts: `NONINTERACTIVE=1`, `CI` set, or no TTY. Same steps, defaults instead of questions. |

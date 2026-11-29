@@ -41,6 +41,21 @@ Companies: Nvidia (NVDA), Berkshire Hathaway (BRK.B), Alphabet (GOOGL, GOOG), El
 
 ```bash
 git clone https://github.com/franangeli/felix_challenge.git && cd felix_challenge
+make install   # or ./install.sh: guided install, from checks to an open dashboard
+```
+
+`make install` walks through six steps in the terminal:
+1. Checks Docker, memory, disk and ports, with the fix for anything missing.
+2. Asks for the settings below; keys are masked and checked live.
+3. Builds and starts the stack, with live progress per service.
+4. Offers to fetch the first news (it shows the credits first), or loads the demo dataset when there is no key.
+5. Runs `make verify`.
+6. Prints the URLs and offers to open the dashboard.
+
+Credits are only spent when you say so: one to check the NewsData key, plus the fetch you confirm. Running it again offers to update, verify only, or change keys; it never deletes data. The full log goes to `.install.log`. In CI, with `NONINTERACTIVE=1` or without a terminal, it prints plain lines and asks nothing.
+
+Step by step instead (the same thing, three commands):
+```bash
 make setup     # asks for your keys (all optional) and writes .env
 make up        # builds and starts everything, waits until healthy, prints the URLs
 make verify    # end-to-end check: services, API, the AMZN question, every page -> "verify: PASS"
@@ -48,7 +63,7 @@ make verify    # end-to-end check: services, API, the AMZN question, every page 
 
 > **AI agent installing this repo?** Follow the non-interactive runbook in [AGENTS.md](AGENTS.md).
 
-`make setup` asks four things (1/4 to 4/4); Enter keeps the default:
+Both ask the same four things; Enter keeps the default:
 
 | Setting | Why | Default |
 |---|---|---|
@@ -73,6 +88,7 @@ All ports bind to `127.0.0.1` and can be changed in `.env`.
 
 | Command | Does |
 |---|---|
+| `make install` | Guided install (checks, questions, build, first data, verify); run again to update or change keys |
 | `make setup` | Create or update `.env` |
 | `make up` / `make down` | Start or stop everything; data is kept |
 | `make up-obs` | Same as `make up` plus the optional logs dashboard: Vector, Loki, Grafana ([ADR 0012](docs/adr/0012-observability-optional.md)) |

@@ -3,6 +3,7 @@
 # - Starts from env.example, keeps values already in .env, generates secrets marked __generate__.
 # - Asks only for what a person must decide: API keys, LLM provider, poll interval.
 # - Non-interactive: NONINTERACTIVE=1 (or no TTY) keeps existing/default values; keys can come from the environment.
+# - *_HOST_PORT and COMPOSE_PROFILES are taken from the environment when set (used by `make install`).
 # Works with macOS bash 3.2 (no associative arrays).
 set -euo pipefail
 
@@ -116,7 +117,11 @@ while IFS= read -r line || [ -n "$line" ]; do
   case "$PROMPTED" in
     *" $key "*) eval "val=\${$key}" ;;
     *)
-      if val="$(existing "$key")"; then :;
+      # The guided installer (scripts/install.sh) may pass host ports and the obs profile in the environment.
+      envset=""
+      case "$key" in *_HOST_PORT | COMPOSE_PROFILES) eval "envset=\${$key+x}" ;; esac
+      if [ -n "$envset" ]; then eval "val=\${$key}";
+      elif val="$(existing "$key")"; then :;
       else val="$def"; fi
       if [ "$val" = "__generate__" ]; then val="$(gen_secret)"; fi ;;
   esac
