@@ -1,7 +1,7 @@
 # Intent: one-command guided installer
 
 - Author: Francesco Angeli (owner), Claude (interrogation)
-- Status: draft
+- Status: accepted
 - Date: 2026-11-28
 
 ## Problem

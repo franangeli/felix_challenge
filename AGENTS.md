@@ -17,6 +17,8 @@ make --version
 ```
 Docker needs at least 3 GB of RAM and about 6 GB of free disk. Colima only shares `$HOME`: the clone must live under `~`.
 
+One-command alternative to steps 2-4: `NONINTERACTIVE=1 ./install.sh </dev/null`. It prints plain lines, asks nothing, loads the demo dataset when there is no key, never fetches news and ends with `verify: PASS`. Keys can be passed as in step 2. The steps below remain the reference.
+
 ### 2. Configure (non-interactive)
 ```bash
 NONINTERACTIVE=1 bash scripts/setup.sh

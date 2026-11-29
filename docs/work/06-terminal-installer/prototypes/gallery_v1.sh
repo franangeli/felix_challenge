@@ -131,7 +131,7 @@ demo_questions() {
   printf '  %s?%s %sPegá tu key de NewsData%s %s(gratis en newsdata.io/register · Enter = usar datos demo)%s\n' "$BLUE" "$R" "$B" "$R" "$D" "$R"
   local k="" n
   hide
-  for ((n = 0; n < 24; n++)); do k="$k●"; clr; printf '  %s›%s %s' "$CACTUS" "$R" "$k"; sleep 0.02; done
+  for ((n = 0; n < 24; n++)); do k="${k}●"; clr; printf '  %s›%s %s' "$CACTUS" "$R" "$k"; sleep 0.02; done
   for ((n = 0; n < 6; n++)); do clr; printf '  %s›%s %s %s%s validando…%s' "$CACTUS" "$R" "$k" "$D" "${SPIN[$((n % 10))]}" "$R"; sleep 0.12; done
   clr; printf '  %s›%s %s %s válida %s(1 crédito usado · 199 restantes hoy)%s\n' "$CACTUS" "$R" "pub_••••••••3f9a" "$OK" "$D" "$R"
   show
@@ -166,7 +166,7 @@ demo_board() {
 bar() { # pct width color
   local p=$1 w=$2 full part i s="" eighths=(" " ▏ ▎ ▍ ▌ ▋ ▊ ▉)
   full=$((p * w / 100)); part=$(((p * w * 8 / 100) % 8))
-  for ((i = 0; i < full; i++)); do s="$s█"; done
+  for ((i = 0; i < full; i++)); do s="${s}█"; done
   ((full < w)) && s="$s${eighths[$part]}" && for ((i = full + 1; i < w; i++)); do s="$s "; done
   printf '%s%s%s' "$3" "$s" "$R"
 }
@@ -201,7 +201,7 @@ demo_pipeline() {
     n1=$((2810 * f / 60)); n2=$((2283 * f / 60)); n3=$((668 * f / 60)); n4=$((575 * f / 60))
     track=""; pos=$(((f * 2) % 44))
     for ((i = 0; i < 44; i++)); do
-      if ((i == pos)); then track="$track${CACTUS}●${R}${D}"; elif ((i % 11 == 10)); then track="$track▶"; else track="$track─"; fi
+      if ((i == pos)); then track="$track${CACTUS}●${R}${D}"; elif ((i % 11 == 10)); then track="${track}▶"; else track="${track}─"; fi
     done
     up 4
     clr; printf '  %sNewsData%s   %sbronze%s     %ssilver%s     %sgold%s       %snoticias%s\n' "$B" "$R" "$LYCHEE" "$R" "$CONCRETE" "$R" "$MANGO" "$R" "$CACTUS" "$R"
@@ -222,7 +222,7 @@ demo_tickers() {
     up 12
     for i in 0 1 2 3 4 5 6 7 8 9 10 11; do
       w=$((n[i] * 36 * f / 118 / 20)); local s=""; local k
-      for ((k = 0; k < w; k++)); do s="$s■"; done
+      for ((k = 0; k < w; k++)); do s="${s}■"; done
       case $((i % 3)) in 0) tone=$CACTUS ;; 1) tone=$CONCRETE ;; 2) tone=$PAPAYA ;; esac
       clr; printf '  %-6s %s%s%s %s%d%s\n' "${t[$i]}" "$tone" "$s" "$R" "$D" $((n[i] * f / 20)) "$R"
     done
@@ -252,7 +252,7 @@ demo_summary() {
   title 10 "Resumen final — caja con URLs, tiempo, créditos y pregunta de cierre"
   local W=58 line
   row() { local s="$1" plain="$2"; printf '  %s│%s %s%*s %s│%s\n' "$EVERGREEN" "$R" "$s" $((W - 2 - ${#plain})) '' "$EVERGREEN" "$R"; }
-  local k; line=""; for ((k = 0; k < W; k++)); do line="$line─"; done
+  local k; line=""; for ((k = 0; k < W; k++)); do line="${line}─"; done
   printf '  %s╭%s╮%s\n' "$EVERGREEN" "$line" "$R"
   row "${CACTUS}${B}✓ Listo en 5m 42s${R}" "✓ Listo en 5m 42s"
   row "" ""
