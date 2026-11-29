@@ -44,7 +44,19 @@ die() { # die MESSAGE FIX
 
 # ── intro ────────────────────────────────────────────────────────────────────
 tui_banner
-if docker image inspect newstracker-backend:local >/dev/null 2>&1; then est="about 1 minute (images cached)"; else est="about 6 minutes (first build)"; fi
+# Build and start times of the last install on this machine (.install.times) drive the estimates;
+# without them, defaults: first build ~6 min, cached build ~1 min, services ~1.5 min.
+TIMES="$ROOT/.install.times"
+times_get() { awk -v k="$1" '$1 == k && $2 ~ /^[0-9]+$/ { print $2 }' "$TIMES" 2>/dev/null; }
+if docker image inspect newstracker-backend:local >/dev/null 2>&1; then have_img=1; else have_img=0; fi
+t_build=$(times_get "build$have_img"); t_start=$(times_get start); est_from=""
+[ -n "$t_build" ] && [ -n "$t_start" ] && est_from=", like your last install"
+[ -n "$t_build" ] || { [ $have_img = 1 ] && t_build=60 || t_build=360; }
+[ -n "$t_start" ] || t_start=90
+approx() { # approx SECONDS -> "~40s" / "~3 min" (rounded up, never promises less than it is)
+  if [ "$1" -lt 60 ]; then printf '~%ss' $(( ($1 + 9) / 10 * 10 )); else printf '~%s min' $(( ($1 + 59) / 60 )); fi
+}
+est="about $(approx $((t_build + t_start + 30)) | tr -d '~')$est_from"
 printf '\n  %sCompany News Tracker%s  %s· news for 11 companies from NewsData.io · medallion Postgres · LangGraph agent%s\n' "$C_B" "$C_R" "$C_D" "$C_R"
 printf '  %sGuided install, %s. Credits are only spent when you say so.%s\n' "$C_D" "$est" "$C_R"
 
@@ -194,7 +206,7 @@ if [ "$MODE" != verify ]; then
   if [ "$MODE" = full ] && [ "$TUI_RICH" = 1 ]; then ask_settings; fi
   tui_spin_while braille "writing .env" env NONINTERACTIVE=1 bash scripts/setup.sh || die "Could not write .env" "run: make setup"
   tui_ok ".env written" "permissions 600, gitignored"
-  [ "$MODE" = update ] && tui_note "settings kept as they are (change them with: make install > Change keys and settings)"
+  [ "$MODE" = update ] && tui_note "settings kept (to change them: Change keys and settings)"
 fi
 PROFILES=$(envget COMPOSE_PROFILES); export COMPOSE_PROFILES="${PROFILES:-}"
 
@@ -219,7 +231,7 @@ if [ "$MODE" != verify ]; then
   tui_step 3 $TOTAL "Building and starting the stack"
   SERVICES=$(dc config --services 2>>"$LOG" | grep -vE '^(cli|backend-test)$' | tr '\n' ' ')
   nsvc=$(echo $SERVICES | wc -w | tr -d ' ')
-  start=$SECONDS
+  start=$SECONDS log0=$(wc -l <"$LOG" | tr -d ' ') t_svc0=""
   dc --progress plain up -d --build >>"$LOG" 2>&1 &
   up_pid=$!
   BG_PIDS="$up_pid"
@@ -240,19 +252,33 @@ if [ "$MODE" != verify ]; then
     if [ -z "$up_rc" ] && ! kill -0 "$up_pid" 2>/dev/null; then wait "$up_pid"; up_rc=$?; fi
     [ -n "$up_rc" ] && [ "$up_rc" != 0 ] && die "docker compose up failed (exit $up_rc)" "see the log lines below; make doctor checks the usual causes"
     PS=$(dc ps -a --format '{{.Service}} {{.State}} {{if .Health}}{{.Health}}{{else}}-{{end}} {{.ExitCode}}' 2>/dev/null)
-    sdone=$(grep -cE '^#[0-9]+ (DONE|CACHED)' "$LOG"); sseen=$(grep -oE '^#[0-9]+ ' "$LOG" | sort -u | wc -l | tr -d ' ')
-    if [ -z "$PS" ] && [ -z "$up_rc" ]; then phase="building images"; else phase="starting services"; fi
+    UPL=$(tail -n +$((log0 + 1)) "$LOG")
+    sdone=$(printf '%s\n' "$UPL" | grep -cE '^#[0-9]+ (DONE|CACHED)'); sseen=$(printf '%s\n' "$UPL" | grep -oE '^#[0-9]+ ' | sort -u | wc -l | tr -d ' ')
+    # Old containers keep running (and healthy) during the build, so `ps` alone would show them ready.
+    # Compose prints "Container <project>-<service>-1 <event>" once it reaches the containers of this run.
+    TOUCHED=" $(printf '%s\n' "$UPL" | sed -nE 's/^ *Container [^ ]*-([a-z0-9_]+)-[0-9]+ +(Running|Started|Healthy|Exited) *$/\1/p' | sort -u | tr '\n' ' ')"
     el=$((SECONDS - start)); all_ready=1
-    { printf 'phase %s\nsteps %s %s\nelapsed %s\n' "$phase" "$sdone" "$sseen" "$el"
+    if [ -n "$up_rc" ] || printf '%s\n' "$UPL" | grep -qE '^ *Container '; then
+      phase="starting services"; [ -n "$t_svc0" ] || t_svc0=$el
+      left=$((t_start - (el - t_svc0)))
+    else
+      phase="building images"; left=$((t_build - el)); [ $left -gt 0 ] && left=$((left + t_start))
+    fi
+    if [ $left -gt 0 ]; then eta="$(approx $left) left"; else eta="a bit longer"; fi
+    { printf 'phase %s\nsteps %s %s\nelapsed %s\neta %s\n' "$phase" "$sdone" "$sseen" "$el" "$eta"
       for s in $SERVICES; do
         k=$(echo "$s" | tr - _); st=$(svc_state "$s")
+        case "$TOUCHED" in
+          *" $s "*) ;;
+          *) if [ -n "$t_svc0" ]; then st=starting; else st=waiting; fi ;;
+        esac
         eval "r=\$ready_$k; seen=\${seen_$k:-0}; bad=\${bad_$k:-0}"
         # Debounced: ready after 2 polls in a row (a restarting container briefly reports no health),
         # failed after 3 (a single "restarting" while dependencies settle is not a failure).
         if [ "$st" = ready ] || [ "$st" = "done" ]; then seen=$((seen + 1)); else seen=0; fi
         if [ "$st" = failed ]; then bad=$((bad + 1)); else bad=0; fi
         eval "seen_$k=$seen; bad_$k=$bad"
-        if [ -z "$r" ] && [ $seen -ge 2 ]; then r=$el; eval "ready_$k=$el"; fi
+        if [ -z "$r" ] && [ $seen -ge 2 ]; then r=$((el - t_svc0)); eval "ready_$k=$r"; fi
         if [ -z "$r" ]; then all_ready=0; if [ "$st" = ready ] || [ "$st" = "done" ]; then st=health; fi; fi
         if [ -n "$r" ] && [ "$st" != ready ] && [ "$st" != "done" ]; then all_ready=0; fi
         [ $bad -ge 3 ] && echo "failed $s" >"$STATE.fail"
@@ -260,7 +286,7 @@ if [ "$MODE" != verify ]; then
       done; } >"$STATE.tmp"
     write_state
     if [ "$TUI_RICH" != 1 ]; then
-      [ "$phase" != "$last_phase" ] && { tui_line "  ... $phase"; last_phase=$phase; }
+      [ "$phase" != "$last_phase" ] && { tui_line "  ... $phase ($eta)"; last_phase=$phase; }
       for s in $SERVICES; do
         k=$(echo "$s" | tr - _); eval "r=\$ready_$k; said=\$said_$k"
         [ -n "$r" ] && [ -z "$said" ] && { tui_ok "$s" "ready after $(_dur "$r")"; eval "said_$k=1"; }
@@ -274,7 +300,10 @@ if [ "$MODE" != verify ]; then
   if [ -n "$warp_pid" ]; then echo end >>"$STATE"; wait "$warp_pid" 2>/dev/null; fi
   BG_PIDS=""
   _show
-  tui_ok "Stack ready" "$nsvc services in $(_dur $((SECONDS - start)))"
+  el=$((SECONDS - start)); b0=$(times_get build0); b1=$(times_get build1)
+  eval "b$have_img=${t_svc0:-$el}"
+  printf 'build0 %s\nbuild1 %s\nstart %s\n' "$b0" "$b1" "$((el - ${t_svc0:-$el}))" >"$TIMES" 2>/dev/null
+  tui_ok "Stack ready" "$nsvc services in $(_dur $el)"
 fi
 
 # ── 4. keys and first data ───────────────────────────────────────────────────

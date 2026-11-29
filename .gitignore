@@ -3,6 +3,7 @@ docs/challenge_mail.txt
 .env.*
 .install.log
 .install.state*
+.install.times
 
 __pycache__/
 *.pyc
