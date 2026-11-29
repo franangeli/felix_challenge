@@ -238,12 +238,14 @@ Real runs found real bugs, all fixed with a failing test first: an empty `KEY=` 
 
 ## Repository map
 
+Rule of thumb: **a top-level folder with a `Dockerfile` is our code and builds its own image; `infra/` only holds configuration mounted into official third-party images.** That is why `airflow/` sits next to `backend/` and `frontend/`, not inside `infra/`: its DAGs are our orchestration code and it builds `newstracker-airflow` with the pipeline installed.
+
 ```
-backend/        Python package `newstracker`: ingest, transform, enrich, agent, API, CLI, migrations, tests
+backend/        our code, own image (API, CLI): Python package `newstracker`: ingest, transform, enrich, agent, API, migrations, tests
   src/newstracker/ontology/companies.yaml   companies, terms, topics (start here to change coverage)
-airflow/        Airflow image and DAGs (they only call the `newstracker` CLI)
-frontend/       Next.js app
-infra/          Postgres init, Loki, Vector, Grafana provisioning
+frontend/       our code, own image: Next.js app
+airflow/        our code, own image: DAGs (schedule, data triggers, retries) that only call the `newstracker` CLI
+infra/          configuration for third-party images: Postgres init, Loki, Vector, Grafana provisioning
 scripts/        setup, wait-ready, doctor, verify, diagram generator
 docs/
   adr/          architecture decisions 0001-0012
