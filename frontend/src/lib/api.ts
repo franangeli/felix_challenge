@@ -8,6 +8,7 @@ export interface CompanySummary {
   sector: string;
   tickers: string[];
   articles: number;
+  filings?: number;
   avg_tone: number | null;
   positive: number;
   neutral: number;
@@ -26,15 +27,19 @@ export interface ArticleRow {
   description: string | null;
   link: string | null;
   source_name: string | null;
+  source_priority?: number | null;
   pub_date: string | null;
   tone_label: string;
   tone_score: number;
   topics: string[];
 }
 
+export type SourceTier = "own" | "major" | "mid" | "long_tail";
+
 export interface TimelinePoint {
   day: string;
   articles: number;
+  filings: number;
   avg_tone: number | null;
   positive: number;
   neutral: number;
@@ -45,6 +50,7 @@ export interface Citation extends ArticleRow {
   ref: number;
   company: string;
   similarity: number | null;
+  source_tier: SourceTier | null;
 }
 
 export interface AskResponse {
@@ -59,6 +65,7 @@ export interface AskResponse {
   tone: { label: ToneLabel; score: number; positive: number; neutral: number; negative: number } | null;
   tone_rationale: string | null;
   citations: Citation[];
+  filings?: number;
   provider: string;
   model: string;
   warnings: string[];
@@ -78,6 +85,7 @@ export interface Status {
   newsdata_key_configured: boolean;
   llm: { provider: string; model: string };
   layers: Record<string, number>;
+  funnel: { fetched: number; duplicates: number; unique_articles: number; linked: number; links: number; filings: number; not_linked: number };
   runs: {
     run_id: string;
     started_at: string;
@@ -147,6 +155,7 @@ export interface CompanyTone {
   name: string;
   ticker: string;
   articles: number;
+  filings: number;
   avg_tone: number | null;
   positive: number;
   neutral: number;
@@ -167,11 +176,11 @@ export interface FeedArticle {
 export interface Overview {
   kpis: {
     new_articles_24h: Delta;
-    credits_left: { value: number; used: number; budget: number };
+    credits_left: { value: number; used: number; budget: number; plan: number; reserve: number };
     avg_tone_7d: Delta;
     companies_7d: Delta;
   };
-  volume: { days: { day: string; articles: number }[]; average: number };
+  volume: { days: { day: string; articles: number }[]; average: number; data_days: number };
   tone_by_company: CompanyTone[];
   highlight: {
     company_slug: string;
@@ -184,6 +193,8 @@ export interface Overview {
     latest: { title: string | null; link: string | null; source_name: string | null; pub_date: string | null; tone_label: ToneLabel | null }[];
   } | null;
   today: FeedArticle[];
-  leaderboard: { slug: string; name: string; ticker: string; articles: number; avg_tone: number | null; share: number }[];
+  topics: { topic: string; articles: number; avg_tone: number | null }[];
+  filings_7d: number;
+  coverage_start: string | null;
   generated_at: string;
 }

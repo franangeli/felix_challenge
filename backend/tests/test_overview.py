@@ -1,14 +1,17 @@
-from datetime import date
+from datetime import UTC, date, datetime, timedelta
 
 import pytest
 
 from newstracker.api.overview import (
     board_columns,
+    covers,
     dedupe_feed,
     delta,
     fill_days,
     pick_highlight,
     report_summary,
+    story_clusters,
+    volume_window,
 )
 
 
@@ -113,3 +116,114 @@ def test_report_summary_sum_and_weighted_tone():
         and report_summary(tone, "tone")["highest"]["key"] == "a"
     )
     assert report_summary([], "tone") == {"total": None, "highest": None}
+
+
+def test_delta_hidden_when_previous_period_not_collected():
+    assert delta(11, 0, comparable=False) == {"value": 11, "previous": None, "change": None, "pct": None}
+    start = datetime(2026, 11, 25, tzinfo=UTC)
+    assert covers(start, start + timedelta(days=1)) and not covers(start, start - timedelta(days=1))
+    assert not covers(None, start)
+
+
+def test_volume_window_averages_only_days_with_data():
+    days = [{"day": f"d{i}", "articles": 0} for i in range(10)] + [
+        {"day": "d10", "articles": 52},
+        {"day": "d11", "articles": 420},
+        {"day": "d12", "articles": 178},
+        {"day": "d13", "articles": 0},
+    ]
+    w = volume_window(days)
+    assert w["data_days"] == 4 and w["average"] == 162.5  # 650 / 4 days, not / 14
+    assert len(w["days"]) == 7 and w["days"][-1]["day"] == "d13"
+    assert volume_window([{"day": "x", "articles": 0}] * 14)["average"] == 0.0
+
+
+def test_dedupe_feed_collapses_near_identical_titles_of_one_company():
+    t = datetime(2026, 11, 28, tzinfo=UTC)
+    rows = [
+        {
+            "article_id": "a",
+            "company_slug": "alphabet",
+            "pub_date": t,
+            "topics": ["product"],
+            "title": "Google wants to rent more computing capacity from SpaceX: Musk",
+        },
+        {
+            "article_id": "b",
+            "company_slug": "alphabet",
+            "pub_date": t,
+            "topics": ["product"],
+            "title": "Google Seeks Additional Computing Capacity From SpaceX, Musk Says",
+        },
+        {
+            "article_id": "c",
+            "company_slug": "alphabet",
+            "pub_date": t - timedelta(days=5),
+            "topics": ["product"],
+            "title": "Google seeks additional computing capacity from SpaceX",
+        },
+        # fund filings share a template but are different filings
+        {
+            "article_id": "d",
+            "company_slug": "amazon",
+            "pub_date": t,
+            "topics": ["holdings"],
+            "title": "Amazon.com, Inc. $AMZN Shares Sold by M&G PLC",
+        },
+        {
+            "article_id": "e",
+            "company_slug": "amazon",
+            "pub_date": t,
+            "topics": ["holdings"],
+            "title": "Amazon.com, Inc. $AMZN Shares Sold by Gabelli Funds LLC",
+        },
+    ]
+    assert [r["article_id"] for r in dedupe_feed(rows, limit=10)] == ["a", "c", "d", "e"]
+
+
+def test_board_puts_a_story_in_one_tone_column_only():
+    rows = [
+        {
+            "article_id": "a",
+            "title": "7 Pro Tips to Get More Out of the Google Health App",
+            "tone_label": "positive",
+            "topics": ["other"],
+        },
+        {
+            "article_id": "b",
+            "title": "7 Pro Tips to Get More Out of the Google Health App - WIRED",
+            "tone_label": "neutral",
+            "topics": ["other"],
+        },
+    ]
+    assert [c["count"] for c in board_columns(rows, "tone", [], 30)] == [1, 0, 0]
+
+
+def test_story_clusters_skip_filings_and_count_stories():
+    t = datetime(2026, 11, 28, tzinfo=UTC)
+    rows = [
+        {
+            "company_slug": "nvidia",
+            "title": "Nvidia halts shipments of AI servers to four Asian nations",
+            "topics": ["product"],
+            "tone_score": -0.2,
+            "pub_date": t,
+        },
+        {
+            "company_slug": "nvidia",
+            "title": "Nvidia halts shipments of AI servers to four Asian nations - Reuters",
+            "topics": ["product"],
+            "tone_score": -0.2,
+            "pub_date": t,
+        },
+        {
+            "company_slug": "nvidia",
+            "title": "NVIDIA Corporation $NVDA Shares Sold by X LLC",
+            "topics": ["holdings"],
+            "tone_score": -0.5,
+            "pub_date": t,
+        },
+    ]
+    clusters = story_clusters(rows)
+    assert [(c["topic"], c["articles"]) for c in clusters] == [("product", 1)]
+    assert pick_highlight([{**c} for c in clusters])["topic"] == "product"

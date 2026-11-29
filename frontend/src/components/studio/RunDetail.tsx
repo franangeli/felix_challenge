@@ -364,9 +364,21 @@ function Block({ title, children, tone }: { title: string; children: React.React
   );
 }
 
-function CodeBlock({ title, text, compact }: { title: string; text: string; compact?: boolean }) {
+/** JSON re-indented with integral numbers as integers (Gemini returns citations as 4.0); other text as-is. */
+function readable(text: string): string {
+  const trimmed = text.trim();
+  if (!trimmed.startsWith("{") && !trimmed.startsWith("[")) return text;
+  try {
+    return JSON.stringify(JSON.parse(trimmed), null, 2);
+  } catch {
+    return text;
+  }
+}
+
+function CodeBlock({ title, text: raw, compact }: { title: string; text: string; compact?: boolean }) {
   const { t } = useI18n();
   const [copied, setCopied] = useState(false);
+  const text = readable(raw);
   return (
     <div className="min-w-0">
       <div className="mb-1.5 flex items-center justify-between">

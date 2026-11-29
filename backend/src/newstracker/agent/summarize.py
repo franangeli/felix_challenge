@@ -11,10 +11,66 @@ from collections import Counter, defaultdict
 from importlib import resources
 
 from newstracker.agent.schemas import Article, Bullet, Digest, ToneSummary
+from newstracker.enrich.filings import HOLDINGS_TOPIC, filing_direction
 from newstracker.ontology.model import Ontology
 
-PROMPT_VERSION = "summarize_v1"
+PROMPT_VERSION = "summarize_v1"  # seed file name in prompts/
+PROMPT_LABEL = "summarize@v1"  # same format as the registry labels (agent.registry)
 MIXED_SHARE = 0.3
+FILING_EXAMPLES = 3
+
+
+def split_filings(articles: list[Article]) -> tuple[list[Article], list[Article]]:
+    """(news, fund filings). Filings are summarized deterministically in one point, not by the LLM."""
+    news = [a for a in articles if HOLDINGS_TOPIC not in a.topics]
+    filings = [a for a in articles if HOLDINGS_TOPIC in a.topics]
+    return news, filings
+
+
+def filings_bullet(filings: list[Article], lang: str = "en") -> Bullet | None:
+    """One point for all 13F position changes: how many, how many up and down, citing a few examples."""
+    if not filings:
+        return None
+    directions = Counter(filing_direction(a.title) for a in filings)
+    n, up, down = len(filings), directions.get("buy", 0), directions.get("sell", 0)
+    if lang == "es":
+        text = (
+            f"{n} fondo(s) reportaron cambios de posición (formularios 13F): {up} aumentaron o abrieron "
+            f"posiciones y {down} las redujeron. Son movimientos de cartera habituales, no noticias de la empresa."
+        )
+    else:
+        text = (
+            f"{n} fund(s) reported position changes (13F filings): {up} raised or opened stakes and "
+            f"{down} reduced them. These are routine portfolio moves, not company news."
+        )
+    return Bullet(topic=HOLDINGS_TOPIC, text=text, citations=[a.ref for a in filings[:FILING_EXAMPLES]])
+
+
+def with_filings(digest: Digest, filings: list[Article], lang: str = "en") -> Digest:
+    """Append the filings point (replacing any the model wrote itself)."""
+    bullet = filings_bullet(filings, lang)
+    if bullet is None:
+        return digest
+    kept = [b for b in digest.bullets if b.topic != HOLDINGS_TOPIC]
+    return digest.model_copy(update={"bullets": [*kept, bullet]})
+
+
+# Appended to the focus line (present in every prompt version): the model picks bullet topics itself.
+TOPIC_GUIDE = (
+    "; topic guide: deals = M&A, partnerships and investments between companies (never shopping discounts); "
+    "consumer = sales events, promotions and shoppers"
+)
+
+
+def tone_focus(tone: ToneSummary | None) -> str:
+    """Tells the model the computed tone so tone_rationale explains it instead of contradicting it."""
+    if tone is None:
+        return ""
+    return (
+        f"; computed tone: {tone.label} ({tone.score:+.2f}; {tone.positive} positive, {tone.neutral} neutral, "
+        f"{tone.negative} negative). tone_rationale must explain why the coverage is {tone.label}; "
+        "never call it anything else"
+    )
 
 
 # "[1]", "[1, 2]", "[1][2]" left in the text by the model; the UI renders citations as chips.

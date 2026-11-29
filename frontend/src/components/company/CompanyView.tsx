@@ -3,6 +3,7 @@
 import clsx from "clsx";
 import { motion } from "motion/react";
 import { ArrowUpRight } from "lucide-react";
+import { useMemo, useState } from "react";
 import { AskPanel } from "@/components/AskPanel";
 import { EASE_FELIX, GrowBar, Stagger, StaggerItem } from "@/components/motion";
 import { TickerBadge } from "@/components/shell/TickerBadge";
@@ -39,8 +40,11 @@ export function CompanyView({ ticker, company, timeline, articles }: { ticker: s
             </p>
           </div>
         </div>
-        <span className={clsx("rounded-full px-3 py-1 text-sm font-semibold", TONE_PILL[tone])}>
-          {t.tone[tone]} {company.avg_tone !== null && signed(company.avg_tone, locale)}
+        <span className="flex flex-col items-end gap-1">
+          <span className={clsx("rounded-full px-3 py-1 text-sm font-semibold", TONE_PILL[tone])}>
+            {t.tone[tone]} {company.avg_tone !== null && signed(company.avg_tone, locale)}
+          </span>
+          <span className="text-[0.65rem] text-muted">{c.tone30}</span>
         </span>
       </StaggerItem>
 
@@ -54,9 +58,9 @@ export function CompanyView({ ticker, company, timeline, articles }: { ticker: s
         </section>
       </StaggerItem>
 
-      <div className="grid gap-3 lg:grid-cols-3">
+      <div className="grid items-start gap-3 lg:grid-cols-3">
         <StaggerItem className="lg:col-span-2">
-          <section className="h-full rounded-[var(--radius-lg)] border border-line bg-white p-5 shadow-[var(--shadow-card)]">
+          <section className="rounded-[var(--radius-lg)] border border-line bg-white p-5 shadow-[var(--shadow-card)]">
             <h2 className="font-display text-base font-bold">{c.last30}</h2>
             <p className="mb-3 text-xs text-muted">{c.last30Hint}</p>
             <Timeline data={timeline} />
@@ -101,41 +105,91 @@ export function CompanyView({ ticker, company, timeline, articles }: { ticker: s
       </div>
 
       <StaggerItem>
-        <section className="rounded-[var(--radius-lg)] border border-line bg-white shadow-[var(--shadow-card)]">
-          <div className="flex items-baseline justify-between px-5 pt-5">
-            <h2 className="font-display text-base font-bold">{c.articles}</h2>
-            <span className="text-xs text-muted">{fmt(c.recent, { n: articles.length })}</span>
-          </div>
-          <ul className="mt-3 divide-y divide-line">
-            {articles.map((a) => (
-              <li key={a.article_id} className="group px-5 py-4 transition-colors hover:bg-linen">
-                {a.link ? (
-                  <a href={a.link} target="_blank" rel="noreferrer" className="inline-flex items-start gap-1 font-medium text-slate hover:underline">
-                    {a.title}
-                    <ArrowUpRight size={14} className="mt-1 shrink-0 opacity-0 transition-opacity group-hover:opacity-100" />
-                  </a>
-                ) : (
-                  <span className="font-medium">{a.title}</span>
-                )}
-                {a.description && <p className="mt-1 line-clamp-2 text-sm text-muted">{a.description}</p>}
-                <div className="mt-2 flex flex-wrap items-center gap-1.5 text-xs text-muted">
-                  <span>{a.source_name}</span>
-                  <span>· {relTime(a.pub_date, locale)}</span>
-                  <span className={clsx("rounded-full px-1.5 py-0.5 font-medium", TONE_PILL[a.tone_label] ?? TONE_PILL.neutral)}>
-                    {t.tone[a.tone_label as ToneLabel] ?? a.tone_label} {signed(a.tone_score, locale)}
-                  </span>
-                  {a.topics.map((tp) => (
-                    <span key={tp} className="rounded-full bg-stone px-1.5 py-0.5">
-                      {t.topics[tp as keyof typeof t.topics] ?? tp}
-                    </span>
-                  ))}
-                </div>
-              </li>
-            ))}
-            {!articles.length && <li className="px-5 py-6 text-sm text-muted">{c.none}</li>}
-          </ul>
-        </section>
+        <ArticleList articles={articles} />
       </StaggerItem>
     </Stagger>
+  );
+}
+
+
+const COLLAPSED = 8;
+type Filter = "news" | "holdings" | string;
+
+/** Articles of the last 30 days. Fund filings sit behind their own chip; topics filter the list. */
+function ArticleList({ articles }: { articles: ArticleRow[] }) {
+  const { t, locale } = useI18n();
+  const c = t.company;
+  const [filter, setFilter] = useState<Filter>("news");
+  const [open, setOpen] = useState(false);
+  const filings = articles.filter((a) => a.topics.includes("holdings"));
+  const news = articles.filter((a) => !a.topics.includes("holdings"));
+  const topicCounts = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const a of news) for (const tp of a.topics) counts.set(tp, (counts.get(tp) ?? 0) + 1);
+    return [...counts.entries()].sort((x, y) => y[1] - x[1]);
+  }, [news]);
+  const shown = filter === "news" ? news : filter === "holdings" ? filings : news.filter((a) => a.topics.includes(filter));
+  const visible = open ? shown : shown.slice(0, COLLAPSED);
+  const topicName = (tp: string) => t.topics[tp as keyof typeof t.topics] ?? tp;
+  const chip = (key: Filter, label: string, n: number) => (
+    <button
+      key={key}
+      type="button"
+      onClick={() => {
+        setFilter(key);
+        setOpen(false);
+      }}
+      className={clsx("shrink-0 rounded-full border px-2.5 py-1 text-xs font-medium transition-colors", filter === key ? "border-slate bg-slate text-linen" : "border-line bg-white text-muted hover:text-slate")}
+    >
+      {label} <span className="tabular-nums opacity-70">{n}</span>
+    </button>
+  );
+  return (
+    <section className="rounded-[var(--radius-lg)] border border-line bg-white shadow-[var(--shadow-card)]">
+      <div className="flex items-baseline justify-between px-5 pt-5">
+        <h2 className="font-display text-base font-bold">{c.articles}</h2>
+        <span className="text-xs text-muted">{fmt(c.recent, { n: shown.length })}</span>
+      </div>
+      <div className="mt-3 flex gap-1.5 overflow-x-auto px-5 pb-1">
+        {chip("news", c.filterAll, news.length)}
+        {topicCounts.map(([tp, n]) => chip(tp, topicName(tp), n))}
+        {filings.length > 0 && chip("holdings", topicName("holdings"), filings.length)}
+      </div>
+      <ul className="mt-3 divide-y divide-line">
+        {visible.map((a) => (
+          <li key={a.article_id} className="group px-5 py-4 transition-colors hover:bg-linen">
+            {a.link ? (
+              <a href={a.link} target="_blank" rel="noreferrer" className="inline-flex items-start gap-1 font-medium text-slate hover:underline">
+                {a.title}
+                <ArrowUpRight size={14} className="mt-1 shrink-0 opacity-0 transition-opacity group-hover:opacity-100" />
+              </a>
+            ) : (
+              <span className="font-medium">{a.title}</span>
+            )}
+            {a.description && <p className="mt-1 line-clamp-2 text-sm text-muted">{a.description}</p>}
+            <div className="mt-2 flex flex-wrap items-center gap-1.5 text-xs text-muted">
+              <span>{a.source_name}</span>
+              <span>· {relTime(a.pub_date, locale)}</span>
+              <span className={clsx("rounded-full px-1.5 py-0.5 font-medium", TONE_PILL[a.tone_label] ?? TONE_PILL.neutral)}>
+                {t.tone[a.tone_label as ToneLabel] ?? a.tone_label} {signed(a.tone_score, locale)}
+              </span>
+              {a.topics.map((tp) => (
+                <span key={tp} className="rounded-full bg-stone px-1.5 py-0.5">
+                  {topicName(tp)}
+                </span>
+              ))}
+            </div>
+          </li>
+        ))}
+        {!shown.length && <li className="px-5 py-6 text-sm text-muted">{c.none}</li>}
+      </ul>
+      {shown.length > COLLAPSED && (
+        <div className="border-t border-line px-5 py-3">
+          <button type="button" onClick={() => setOpen((o) => !o)} className="text-sm font-medium text-evergreen hover:underline">
+            {open ? c.showLess : fmt(c.showAll, { n: shown.length })}
+          </button>
+        </div>
+      )}
+    </section>
   );
 }

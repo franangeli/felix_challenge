@@ -24,6 +24,10 @@ class Article(BaseModel):
     tone_score: float
     topics: list[str]
     similarity: float | None = None
+    source_tier: Literal["own", "major", "mid", "long_tail"] | None = Field(
+        default=None,
+        description="own = the company's own site; else outlet reach from NewsData source_priority",
+    )
 
 
 class Bullet(BaseModel):
@@ -74,6 +78,7 @@ class AskResponse(BaseModel):
     tone: ToneSummary | None
     tone_rationale: str | None
     citations: list[Article]
+    filings: int = Field(default=0, description="Fund filings (13F) grouped into one point")
     provider: str
     model: str
     warnings: list[str]

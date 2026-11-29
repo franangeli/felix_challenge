@@ -1,33 +1,44 @@
-"""Overview dashboard data (spec frontend-redesign R3): KPIs, volume, tone, highlight, feed, leaderboard.
+"""Overview dashboard data (spec frontend-redesign R3): KPIs, volume, tone, highlight, feed, topics.
 
-Pure helpers (`delta`, `fill_days`, `pick_highlight`) are tested without a database; `build_overview`
-only runs read-only SQL over gold and the credit ledger.
+Pure helpers (`delta`, `fill_days`, `volume_window`, `pick_highlight`, `dedupe_feed`) are tested without a
+database; `build_overview` only runs read-only SQL over gold, bronze and the credit ledger.
+
+Fund filings (topic `holdings`, 13F position changes) are counted as articles but kept out of tone,
+the highlight, the feed and the topic mix: they are routine portfolio moves, not company news.
 """
 
 from __future__ import annotations
 
-import re
+from collections import defaultdict
 from datetime import UTC, date, datetime, timedelta
 from typing import Any
 
 from sqlalchemy import Connection, text
 
 from newstracker.config import Settings
+from newstracker.enrich.filings import HOLDINGS_TOPIC
 from newstracker.ontology import load_ontology
+from newstracker.stories import collapse_stories
 
 VOLUME_DAYS = 14
+MIN_VOLUME_DAYS = 7
 # NewsData's free plan delays articles ~12 h, so a 24 h window by pub_date is often empty.
 HIGHLIGHT_HOURS = 48
 FEED_SIZE = 8
-LEADERBOARD_SIZE = 5
 
 
-def delta(cur: float | None, prev: float | None) -> dict[str, Any]:
-    if cur is None or prev is None:
-        return {"value": cur, "previous": prev, "change": None, "pct": None}
+def delta(cur: float | None, prev: float | None, comparable: bool = True) -> dict[str, Any]:
+    """Change vs the previous period. `comparable=False` (no data collected back then) gives no change."""
+    if cur is None or prev is None or not comparable:
+        return {"value": cur, "previous": prev if comparable else None, "change": None, "pct": None}
     change = round(cur - prev, 4)
     pct = round(change / prev * 100, 1) if prev else None
     return {"value": cur, "previous": prev, "change": change, "pct": pct}
+
+
+def covers(coverage_start: datetime | None, period_start: datetime) -> bool:
+    """True when collection had started by `period_start`, so that period is complete."""
+    return coverage_start is not None and coverage_start <= period_start
 
 
 def fill_days(rows: list[dict[str, Any]], days: int, today: date) -> list[dict[str, Any]]:
@@ -40,36 +51,59 @@ def fill_days(rows: list[dict[str, Any]], days: int, today: date) -> list[dict[s
     return out
 
 
+def volume_window(days: list[dict[str, Any]], min_days: int = MIN_VOLUME_DAYS) -> dict[str, Any]:
+    """Days shown and the daily average, both from the first day with data (a young dataset would
+    otherwise average in days before collection started). At least `min_days` bars are kept."""
+    first = next((i for i, d in enumerate(days) if d["articles"] > 0), None)
+    if first is None:
+        return {"days": days[-min_days:], "average": 0.0, "data_days": 0}
+    with_data = days[first:]
+    average = round(sum(d["articles"] for d in with_data) / len(with_data), 1)
+    shown = days[min(first, max(0, len(days) - min_days)) :]
+    return {"days": shown, "average": average, "data_days": len(with_data)}
+
+
 def pick_highlight(clusters: list[dict[str, Any]]) -> dict[str, Any] | None:
     """Largest company + topic cluster; ties go to the stronger tone (more newsworthy), then slug."""
-    candidates = [c for c in clusters if c["topic"] != "other" and c["articles"] > 0]
+    candidates = [c for c in clusters if c["topic"] not in ("other", HOLDINGS_TOPIC) and c["articles"] > 0]
     if not candidates:
         return None
     return min(candidates, key=lambda c: (-c["articles"], -abs(c["avg_tone"] or 0), c["company_slug"]))
 
 
-_SOURCE_SUFFIX = re.compile(r"\s+[-|–—]\s+[^-|–—]{2,60}$")
-
-
-def _title_key(title: str | None) -> str:
-    """Title without a trailing " - Source" / " | Source" and punctuation, for near-duplicate detection."""
-    t = _SOURCE_SUFFIX.sub("", title or "")
-    return re.sub(r"[^a-z0-9]+", " ", t.lower()).strip()
+def _is_filing(r: dict[str, Any]) -> bool:
+    return HOLDINGS_TOPIC in (r.get("topics") or [])
 
 
 def dedupe_feed(rows: list[dict[str, Any]], limit: int) -> list[dict[str, Any]]:
-    """Keep the first row per near-identical title (syndicated copies differ only by a source suffix)."""
-    seen: set[str] = set()
-    out = []
-    for r in rows:
-        key = _title_key(r.get("title"))
-        if key in seen:
-            continue
-        seen.add(key)
-        out.append(r)
-        if len(out) == limit:
-            break
-    return out
+    """One row per story: exact or near-identical titles of the same company within 48 h collapse."""
+    return collapse_stories(
+        rows,
+        title=lambda r: r.get("title"),
+        group=lambda r: r.get("company_slug"),
+        when=lambda r: r.get("pub_date"),
+        fuzzy=lambda r: not _is_filing(r),
+        limit=limit,
+    )
+
+
+def story_clusters(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Company + topic clusters counted in stories (syndicated copies once), filings left out."""
+    stories = dedupe_feed([r for r in rows if not _is_filing(r)], limit=10_000)
+    groups: dict[tuple[str, str], list[dict[str, Any]]] = defaultdict(list)
+    for r in stories:
+        for t in r.get("topics") or ["other"]:
+            groups[(r["company_slug"], t)].append(r)
+    return [
+        {
+            "company_slug": slug,
+            "topic": topic,
+            "articles": len(items),
+            "avg_tone": round(sum(float(i["tone_score"] or 0) for i in items) / len(items), 3),
+            "items": items,
+        }
+        for (slug, topic), items in groups.items()
+    ]
 
 
 def _one(conn: Connection, sql: str, **params: Any) -> dict[str, Any]:
@@ -80,10 +114,14 @@ def _all(conn: Connection, sql: str, **params: Any) -> list[dict[str, Any]]:
     return [dict(r._mapping) for r in conn.execute(text(sql), params)]
 
 
+_NOT_FILING = "NOT (:holdings = ANY(topics))"
+
+
 def build_overview(conn: Connection, settings: Settings, now: datetime | None = None) -> dict[str, Any]:
     now = now or datetime.now(UTC)
     onto = load_ontology()
     tickers = {c.slug: c.tickers[0] for c in onto.companies}
+    coverage_start = _one(conn, "SELECT min(first_seen_at) AS t FROM bronze.article_raw")["t"]
 
     new_articles = _one(
         conn,
@@ -102,15 +140,18 @@ def build_overview(conn: Connection, settings: Settings, now: datetime | None = 
     )["used"]
     tone = _one(
         conn,
-        """SELECT avg(tone_score) FILTER (WHERE pub_date >= :now - interval '7 days') AS cur,
-                  avg(tone_score) FILTER (WHERE pub_date < :now - interval '7 days') AS prev,
+        f"""SELECT avg(tone_score) FILTER (WHERE pub_date >= :now - interval '7 days' AND {_NOT_FILING}) AS cur,
+                  avg(tone_score) FILTER (WHERE pub_date < :now - interval '7 days' AND {_NOT_FILING}) AS prev,
                   count(DISTINCT company_id) FILTER (WHERE pub_date >= :now - interval '7 days') AS companies_cur,
                   count(DISTINCT company_id) FILTER (WHERE pub_date < :now - interval '7 days') AS companies_prev
            FROM gold.article_fact WHERE pub_date >= :now - interval '14 days'""",
         now=now,
+        holdings=HOLDINGS_TOPIC,
     )
     avg_cur = round(float(tone["cur"]), 3) if tone["cur"] is not None else None
     avg_prev = round(float(tone["prev"]), 3) if tone["prev"] is not None else None
+    day_ok = covers(coverage_start, now - timedelta(hours=48))
+    week_ok = covers(coverage_start, now - timedelta(days=14))
 
     volume_rows = _all(
         conn,
@@ -122,21 +163,23 @@ def build_overview(conn: Connection, settings: Settings, now: datetime | None = 
         now=now,
         days=VOLUME_DAYS,
     )
-    days = fill_days(volume_rows, VOLUME_DAYS, now.astimezone(UTC).date())
-    average = round(sum(d["articles"] for d in days) / len(days), 1)
+    volume = volume_window(fill_days(volume_rows, VOLUME_DAYS, now.astimezone(UTC).date()))
 
     per_company = {
         r["slug"]: r
         for r in _all(
             conn,
-            """SELECT c.slug, count(f.article_id) AS articles, avg(f.tone_score) AS avg_tone,
-                      count(*) FILTER (WHERE f.tone_label = 'positive') AS positive,
-                      count(*) FILTER (WHERE f.tone_label = 'neutral') AS neutral,
-                      count(*) FILTER (WHERE f.tone_label = 'negative') AS negative
+            f"""SELECT c.slug, count(f.article_id) AS articles,
+                      count(f.article_id) FILTER (WHERE :holdings = ANY(f.topics)) AS filings,
+                      avg(f.tone_score) FILTER (WHERE {_NOT_FILING}) AS avg_tone,
+                      count(*) FILTER (WHERE f.tone_label = 'positive' AND {_NOT_FILING}) AS positive,
+                      count(*) FILTER (WHERE f.tone_label = 'neutral' AND {_NOT_FILING}) AS neutral,
+                      count(*) FILTER (WHERE f.tone_label = 'negative' AND {_NOT_FILING}) AS negative
                FROM ontology.company c
                LEFT JOIN gold.article_fact f ON f.company_id = c.id AND f.pub_date >= :now - interval '7 days'
                GROUP BY c.slug""",
             now=now,
+            holdings=HOLDINGS_TOPIC,
         )
     }
     tone_by_company = sorted(
@@ -146,6 +189,7 @@ def build_overview(conn: Connection, settings: Settings, now: datetime | None = 
                 "name": c.name,
                 "ticker": c.tickers[0],
                 "articles": int(per_company.get(c.slug, {}).get("articles", 0)),
+                "filings": int(per_company.get(c.slug, {}).get("filings", 0)),
                 "avg_tone": _round(per_company.get(c.slug, {}).get("avg_tone")),
                 "positive": int(per_company.get(c.slug, {}).get("positive", 0)),
                 "neutral": int(per_company.get(c.slug, {}).get("neutral", 0)),
@@ -155,39 +199,39 @@ def build_overview(conn: Connection, settings: Settings, now: datetime | None = 
         ),
         key=lambda x: (-x["articles"], x["slug"]),
     )
-    total_7d = sum(c["articles"] for c in tone_by_company) or 1
-    leaderboard = [
-        {
-            **{k: c[k] for k in ("slug", "name", "ticker", "articles", "avg_tone")},
-            "share": round(c["articles"] / total_7d, 3),
-        }
-        for c in tone_by_company[:LEADERBOARD_SIZE]
-        if c["articles"]
-    ]
 
-    clusters = _all(
+    topic_rows = _all(
         conn,
-        """SELECT company_slug, t AS topic, count(DISTINCT article_id) AS articles, avg(tone_score) AS avg_tone
-           FROM gold.article_view, unnest(topics) t
-           WHERE pub_date >= :now - make_interval(hours => :hours)
-           GROUP BY 1, 2""",
+        """SELECT t AS topic, count(DISTINCT article_id) AS articles, avg(tone_score) AS avg_tone
+           FROM gold.article_fact, unnest(topics) t
+           WHERE pub_date >= :now - interval '7 days'
+           GROUP BY t""",
+        now=now,
+    )
+    order = {t.slug: i for i, t in enumerate(onto.topics)}
+    topics = sorted(
+        (
+            {"topic": r["topic"], "articles": int(r["articles"]), "avg_tone": _round(r["avg_tone"])}
+            for r in topic_rows
+            if r["topic"] != HOLDINGS_TOPIC
+        ),
+        key=lambda r: (-r["articles"], order.get(r["topic"], 99)),
+    )
+    filings_7d = next((int(r["articles"]) for r in topic_rows if r["topic"] == HOLDINGS_TOPIC), 0)
+
+    recent = _all(
+        conn,
+        """SELECT article_id, company_slug, title, link, source_name, pub_date, tone_label, tone_score, topics
+           FROM gold.article_view WHERE pub_date >= :now - make_interval(hours => :hours)
+           ORDER BY pub_date DESC NULLS LAST, article_id""",
         now=now,
         hours=HIGHLIGHT_HOURS,
     )
-    best = pick_highlight([{**c, "avg_tone": _round(c["avg_tone"])} for c in clusters])
+    clusters = story_clusters(recent)
+    best = pick_highlight(clusters)
     highlight = None
     if best:
         company = onto.company_by_slug(best["company_slug"])
-        articles = _all(
-            conn,
-            """SELECT title, link, source_name, pub_date, tone_label FROM gold.article_view
-               WHERE company_slug = :slug AND :topic = ANY(topics) AND pub_date >= :now - make_interval(hours => :hours)
-               ORDER BY pub_date DESC NULLS LAST LIMIT 12""",
-            slug=best["company_slug"],
-            topic=best["topic"],
-            now=now,
-            hours=HIGHLIGHT_HOURS,
-        )
         highlight = {
             "company_slug": best["company_slug"],
             "company_name": company.name if company else best["company_slug"],
@@ -196,15 +240,20 @@ def build_overview(conn: Connection, settings: Settings, now: datetime | None = 
             "articles": int(best["articles"]),
             "avg_tone": best["avg_tone"],
             "hours": HIGHLIGHT_HOURS,
-            "latest": dedupe_feed(articles, 3),
+            "latest": [
+                {k: a.get(k) for k in ("title", "link", "source_name", "pub_date", "tone_label")}
+                for a in best["items"][:3]
+            ],
         }
 
     today = _all(
         conn,
         """SELECT DISTINCT ON (pub_date, article_id) article_id, title, link, source_name, pub_date,
-                  tone_label, company_slug
-           FROM gold.article_view ORDER BY pub_date DESC NULLS LAST, article_id LIMIT :n""",
-        n=FEED_SIZE * 5,
+                  tone_label, company_slug, topics
+           FROM gold.article_view WHERE NOT (:holdings = ANY(topics))
+           ORDER BY pub_date DESC NULLS LAST, article_id LIMIT :n""",
+        n=FEED_SIZE * 6,
+        holdings=HOLDINGS_TOPIC,
     )
     today = dedupe_feed(today, FEED_SIZE)
     for row in today:
@@ -212,20 +261,24 @@ def build_overview(conn: Connection, settings: Settings, now: datetime | None = 
 
     return {
         "kpis": {
-            "new_articles_24h": delta(int(new_articles["cur"]), int(new_articles["prev"])),
+            "new_articles_24h": delta(int(new_articles["cur"]), int(new_articles["prev"]), day_ok),
             "credits_left": {
                 "value": max(0, settings.daily_budget - int(credits_used)),
                 "used": int(credits_used),
                 "budget": settings.daily_budget,
+                "plan": settings.newsdata_daily_credits,
+                "reserve": settings.newsdata_credit_reserve,
             },
-            "avg_tone_7d": delta(avg_cur, avg_prev),
-            "companies_7d": delta(int(tone["companies_cur"]), int(tone["companies_prev"])),
+            "avg_tone_7d": delta(avg_cur, avg_prev, week_ok),
+            "companies_7d": delta(int(tone["companies_cur"]), int(tone["companies_prev"]), week_ok),
         },
-        "volume": {"days": days, "average": average},
+        "volume": volume,
         "tone_by_company": tone_by_company,
         "highlight": highlight,
         "today": today,
-        "leaderboard": leaderboard,
+        "topics": topics,
+        "filings_7d": filings_7d,
+        "coverage_start": coverage_start.isoformat() if coverage_start else None,
         "generated_at": now.isoformat(),
     }
 
@@ -243,23 +296,28 @@ def board_columns(
 ) -> list[dict[str, Any]]:
     """Kanban columns: by tone (fixed 3) or by topic (ontology order, an article can sit in several topics).
 
-    Rows come newest first; syndicated copies are collapsed per column.
+    Rows come newest first; each story is collapsed once before bucketing, so a syndicated copy with a
+    different tone cannot show up in two tone columns.
     """
     keys = BOARD_GROUPS["tone"] if group == "tone" else [*topic_order, "other"]
     buckets: dict[str, list[dict[str, Any]]] = {k: [] for k in keys}
-    for r in rows:
+    for r in dedupe_feed(rows, limit=10_000):
         targets = [r.get("tone_label") or "neutral"] if group == "tone" else (r.get("topics") or ["other"])
         for k in targets:
             if k in buckets:
                 buckets[k].append(r)
-    out = []
-    for k in keys:
-        unique = dedupe_feed(buckets[k], limit=10_000)
-        out.append({"key": k, "count": len(unique), "articles": unique[:per_column]})
-    return out
+    return [{"key": k, "count": len(buckets[k]), "articles": buckets[k][:per_column]} for k in keys]
 
 
-def build_board(conn: Connection, company: str | None, days: int, group: str) -> dict[str, Any]:
+def build_board(
+    conn: Connection,
+    company: str | None,
+    days: int,
+    group: str,
+    filings: bool = False,
+    per_column: int = BOARD_PER_COLUMN,
+) -> dict[str, Any]:
+    """`filings=False` hides fund filings (13F) and reports how many were hidden."""
     onto = load_ontology()
     tickers = {c.slug: c.tickers[0] for c in onto.companies}
     slug = None
@@ -279,11 +337,19 @@ def build_board(conn: Connection, company: str | None, days: int, group: str) ->
     )
     for r in rows:
         r["ticker"] = tickers.get(r["company_slug"])
-    columns = board_columns(rows, group, [t.slug for t in onto.topics], BOARD_PER_COLUMN)
+    hidden = 0 if filings else len({r["article_id"] for r in rows if _is_filing(r)})
+    if not filings:
+        rows = [r for r in rows if not _is_filing(r)]
+    topic_order = [t.slug for t in onto.topics if filings or t.slug != HOLDINGS_TOPIC]
+    columns = board_columns(rows, group, topic_order, per_column)
     return {
         "group": group,
         "days": days,
         "company": company,
+        "filings": filings,
+        "filings_hidden": hidden,
+        "per_column": per_column,
+        "articles": len({r["article_id"] for r in rows}),
         "total": len(dedupe_feed(rows, limit=10_000)),
         "columns": columns,
     }

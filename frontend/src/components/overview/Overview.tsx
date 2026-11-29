@@ -9,7 +9,7 @@ import { TickerBadge } from "@/components/shell/TickerBadge";
 import { en } from "@/i18n/en";
 import { useI18n } from "@/i18n/client";
 import type { Delta, Overview as OverviewData, ToneLabel } from "@/lib/api";
-import { dayMonth, fmt, num, relTime, signed, weekday } from "@/lib/format";
+import { dayMonth, daysLabel, fmt, num, relTime, signed, weekday } from "@/lib/format";
 
 type Tint = "lime" | "sky" | "stone" | "lychee";
 const TINT: Record<Tint, string> = {
@@ -30,15 +30,14 @@ export function Overview({ data, lastRunAt }: { data: OverviewData; lastRunAt: s
   const { t, locale } = useI18n();
   const o = t.overview;
   const k = data.kpis;
-  const hour = new Date().getHours();
-  const greeting = hour < 12 ? o.morning : hour < 19 ? o.afternoon : o.evening;
+  const firstDay = data.volume.days.find((d) => d.articles > 0)?.day;
 
   return (
     <Stagger className="space-y-5" step={0.06}>
       <StaggerItem className="flex flex-wrap items-end justify-between gap-4 pb-1">
         <div>
-          <h1 className="relative inline-block font-display text-3xl font-bold text-slate md:text-4xl" suppressHydrationWarning>
-            {greeting}
+          <h1 className="relative inline-block font-display text-3xl font-bold text-slate md:text-4xl">
+            {o.title}
             <motion.span
               className="absolute -bottom-1 left-0 h-1.5 rounded-full bg-lime"
               initial={{ width: 0 }}
@@ -58,7 +57,7 @@ export function Overview({ data, lastRunAt }: { data: OverviewData; lastRunAt: s
         <Kpi
           tint="sky"
           label={o.creditsLeft}
-          hint={fmt(o.creditsHint, { used: k.credits_left.used, budget: k.credits_left.budget })}
+          hint={fmt(o.creditsHint, { used: k.credits_left.used, budget: k.credits_left.budget, reserve: k.credits_left.reserve, plan: k.credits_left.plan })}
           value={`${num(k.credits_left.value, locale)}`}
           progress={k.credits_left.value / Math.max(1, k.credits_left.budget)}
         />
@@ -75,8 +74,12 @@ export function Overview({ data, lastRunAt }: { data: OverviewData; lastRunAt: s
 
       <div className="grid gap-3 lg:grid-cols-3">
         <StaggerItem className="lg:col-span-2">
-          <Panel title={o.volume} hint={o.volumeHint} aside={fmt(o.average, { n: num(data.volume.average, locale, 1) })}>
-            <VolumeChart days={data.volume.days} average={data.volume.average} />
+          <Panel title={o.volume} hint={fmt(o.volumeHint, { n: data.volume.days.length })} aside={fmt(o.average, { n: num(data.volume.average, locale, 1) })}>
+            <VolumeChart
+              days={data.volume.days}
+              average={data.volume.average}
+              note={firstDay ? fmt(o.volumeSince, { days: daysLabel(data.volume.data_days, locale), date: dayMonth(firstDay, locale) }) : null}
+            />
           </Panel>
         </StaggerItem>
         <StaggerItem>
@@ -91,25 +94,9 @@ export function Overview({ data, lastRunAt }: { data: OverviewData; lastRunAt: s
           </Panel>
         </StaggerItem>
         <StaggerItem>
-          <Panel title={o.leaderboard} hint={o.leaderboardHint}>
-            <ol className="space-y-3">
-              {data.leaderboard.map((c, i) => (
-                <li key={c.slug}>
-                  <Link href={`/company/${encodeURIComponent(c.ticker)}`} className="group flex items-center gap-3">
-                    <span className="w-4 text-sm font-semibold text-slate-50">{i + 1}</span>
-                    <TickerBadge ticker={c.ticker} size="sm" />
-                    <span className="min-w-0 flex-1">
-                      <span className="block truncate text-sm font-medium group-hover:underline">{c.name}</span>
-                      <span className="relative mt-1 block h-1.5 overflow-hidden rounded-full bg-stone">
-                        <GrowBar value={c.share / Math.max(...data.leaderboard.map((x) => x.share))} direction="horizontal" className="rounded-full bg-evergreen" delay={0.3 + i * 0.06} />
-                      </span>
-                    </span>
-                    <span className="text-right text-sm font-semibold tabular-nums">{num(c.share * 100, locale)}%</span>
-                  </Link>
-                </li>
-              ))}
-              {!data.leaderboard.length && <p className="text-sm text-muted">{t.common.noData}</p>}
-            </ol>
+          <Panel title={o.topics} hint={o.topicsHint}>
+            <TopicMix topics={data.topics} />
+            {data.filings_7d > 0 && <p className="mt-4 text-xs text-muted">{fmt(o.filingsNote, { n: num(data.filings_7d, locale) })}</p>}
           </Panel>
         </StaggerItem>
       </div>
@@ -191,6 +178,7 @@ function Kpi({
         </span>
       )}
       <span className="mt-auto flex flex-wrap items-center gap-x-2 gap-y-1 pt-3 text-xs text-slate-70">
+        {delta && change === null && delta.previous === null && delta.value !== null && <span className="italic">{t.overview.noPrev}</span>}
         {change !== null && (
           <span
             title={t.overview.vsPrev}
@@ -211,18 +199,8 @@ function Kpi({
   );
 }
 
-const MIN_DAYS = 7;
-
-/** Drop leading empty days (a young dataset would show mostly empty tracks), keeping at least a week. */
-function trimLeadingEmpty<T extends { articles: number }>(days: T[]): T[] {
-  const first = days.findIndex((d) => d.articles > 0);
-  if (first < 0) return days.slice(-MIN_DAYS);
-  return days.slice(Math.min(first, Math.max(0, days.length - MIN_DAYS)));
-}
-
-function VolumeChart({ days: allDays, average }: { days: { day: string; articles: number }[]; average: number }) {
+function VolumeChart({ days, average, note }: { days: { day: string; articles: number }[]; average: number; note: string | null }) {
   const { locale, t } = useI18n();
-  const days = trimLeadingEmpty(allDays);
   const max = Math.max(1, ...days.map((d) => d.articles), average);
   const last = days.length - 1;
   return (
@@ -252,7 +230,38 @@ function VolumeChart({ days: allDays, average }: { days: { day: string; articles
           </span>
         ))}
       </div>
+      {note && <p className="mt-3 text-xs text-muted">{note}</p>}
     </div>
+  );
+}
+
+function toneBar(avg: number | null): string {
+  if (avg === null) return "bg-concrete";
+  return avg >= 0.05 ? "bg-cactus" : avg <= -0.05 ? "bg-papaya" : "bg-concrete";
+}
+
+function TopicMix({ topics }: { topics: OverviewData["topics"] }) {
+  const { t, locale } = useI18n();
+  const max = Math.max(1, ...topics.map((x) => x.articles));
+  if (!topics.length) return <p className="text-sm text-muted">{t.common.noData}</p>;
+  return (
+    <ul className="space-y-3">
+      {topics.map((tp, i) => (
+        <li key={tp.topic}>
+          <Link href={`/board?group=topic&days=7`} className="group block">
+            <span className="flex items-baseline justify-between gap-2 text-sm">
+              <span className="truncate font-medium group-hover:underline">{t.topics[tp.topic as keyof typeof t.topics] ?? tp.topic}</span>
+              <span className="shrink-0 text-xs tabular-nums text-muted">
+                {num(tp.articles, locale)} · {tp.avg_tone === null ? "—" : signed(tp.avg_tone, locale)}
+              </span>
+            </span>
+            <span className="relative mt-1.5 block h-2 overflow-hidden rounded-full bg-stone">
+              <GrowBar value={tp.articles / max} direction="horizontal" className={clsx("rounded-full", toneBar(tp.avg_tone))} delay={0.3 + i * 0.05} />
+            </span>
+          </Link>
+        </li>
+      ))}
+    </ul>
   );
 }
 

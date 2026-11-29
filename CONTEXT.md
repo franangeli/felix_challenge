@@ -30,7 +30,7 @@ One name per idea. Use these terms in code, tickets, commits and reviews. Add a 
 | Design tokens | Felix colors, radii, easing and fonts as CSS variables in `frontend/src/app/globals.css`; the only place hex values live (ADR 0010). |
 | App shell | Sidebar + top bar on desktop, bottom navigation + companies drawer on mobile, wrapping every page. |
 | News board | Read-only kanban of stored articles, columns by tone or topic (`/board`). |
-| Highlighted story | Most covered company + topic cluster of the last 24 h, shown on the Overview. |
+| Highlighted story | Company + topic cluster with the most distinct stories in the last 48 h, shown on the Overview. |
 | Locale | UI language, `en` or `es`, stored in the `lang` cookie; also sets the digest language. |
 | Run | One question answered by the agent, stored in `agent.run` with its route, timings, tokens and config versions (ADR 0011). |
 | Span | One execution of one agent node inside a run (`agent.span`): input, output, prompt, raw response, timing. |
@@ -38,3 +38,8 @@ One name per idea. Use these terms in code, tickets, commits and reviews. Add a 
 | Config version | Immutable version of a prompt or of the agent parameters; one is active per name; publish and rollback switch it. |
 | Draft run | A run made by "Try it" with an unpublished config version; flagged `is_draft`. |
 | Relevance gate | Check in `retrieve`: a free question with no company and no topic needs an article with similarity >= `relevance_min`, else the route is `out_of_scope`. |
+| Fund filing | Headline about one fund's position change (13F, Form 4). Topic `holdings`; counted as an article, kept out of tone and lists, one point in the digest (ADR 0013). |
+| Story | One piece of news, whatever the number of syndicated copies. Lists count stories; storage keeps every copy. |
+| Source tier | Reach of the source from NewsData `source_priority`: major, mid, long tail, or `own` (the company's own site). |
+| Funnel | `/status` view: fetched → unique → about a tracked company → news, with the reason for each drop. |
+| Retag | `make retag`: re-apply the topic taxonomy to stored articles, 0 credits. |

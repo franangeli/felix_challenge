@@ -15,7 +15,7 @@ export default async function CompanyPage({ params }: { params: Promise<{ ticker
   }
   const [timeline, articles] = await Promise.all([
     apiGet<TimelinePoint[]>(`/api/companies/${encodeURIComponent(t)}/timeline?days=30`),
-    apiGet<ArticleRow[]>(`/api/companies/${encodeURIComponent(t)}/articles?days=30&limit=30`),
+    apiGet<ArticleRow[]>(`/api/companies/${encodeURIComponent(t)}/articles?days=30&limit=200`),
   ]);
   return <CompanyView ticker={t} company={company} timeline={timeline} articles={articles} />;
 }

@@ -9,7 +9,7 @@ import { EASE_FELIX, Skeleton } from "@/components/motion";
 import { TickerBadge } from "@/components/shell/TickerBadge";
 import { useI18n } from "@/i18n/client";
 import { askStream, type AskResponse, type ToneLabel } from "@/lib/api";
-import { fmt, relTime, signed } from "@/lib/format";
+import { fmt, num, relTime, signed } from "@/lib/format";
 
 const STEPS = ["router", "retrieve", "summarize", "verify_citations"] as const;
 const TONE_PILL: Record<string, string> = {
@@ -163,9 +163,39 @@ export function AskPanel({ initialQuestion = "", autoRun = false, showExamples =
   );
 }
 
-function Answer({ r }: { r: AskResponse }) {
+/** Citation numbers as the reader sees them: 1..n in order of first appearance (the agent's own
+ *  numbers follow the retrieval order and skip, e.g. 1, 2, 12, 30; the trace keeps those). */
+function renumber(r: AskResponse): AskResponse {
+  const map = new Map<number, number>();
+  for (const b of r.bullets) for (const c of b.citations) if (!map.has(c)) map.set(c, map.size + 1);
+  for (const c of r.citations) if (!map.has(c.ref)) map.set(c.ref, map.size + 1);
+  return {
+    ...r,
+    bullets: r.bullets.map((b) => ({ ...b, citations: b.citations.map((c) => map.get(c) ?? c) })),
+    citations: r.citations.map((c) => ({ ...c, ref: map.get(c.ref) ?? c.ref })).sort((x, y) => x.ref - y.ref),
+  };
+}
+
+function Confidence({ r }: { r: AskResponse }) {
   const { t, locale } = useI18n();
   const a = t.ask;
+  const news = r.citations.filter((c) => !c.topics.includes("holdings"));
+  const filingsCount = r.filings ?? 0;
+  if (!news.length && !filingsCount) return null;
+  const outlets = new Set(news.map((c) => c.source_name ?? "?")).size;
+  const major = news.filter((c) => c.source_tier === "major").length;
+  return (
+    <p className="mt-4 flex flex-wrap gap-x-2 text-xs text-muted">
+      {news.length > 0 && <span>{fmt(a.confidence, { sources: num(news.length, locale), outlets: num(outlets, locale), major: num(major, locale) })}</span>}
+      {filingsCount > 0 && <span>· {fmt(a.filingsGrouped, { n: num(filingsCount, locale) })}</span>}
+    </p>
+  );
+}
+
+function Answer({ r: raw }: { r: AskResponse }) {
+  const { t, locale } = useI18n();
+  const a = t.ask;
+  const r = renumber(raw);
   const byTopic = r.bullets.reduce<Record<string, AskResponse["bullets"]>>((acc, b) => {
     (acc[b.topic] ??= []).push(b);
     return acc;
@@ -180,7 +210,7 @@ function Answer({ r }: { r: AskResponse }) {
             </span>
           )}
           <span className="rounded-full bg-stone px-2 py-0.5 font-medium text-slate">{a.routes[r.route]}</span>
-          {r.route !== "out_of_scope" && <span>{fmt(a.lastDays, { n: r.period_days })}</span>}
+          {r.route !== "out_of_scope" && <span>{r.period_days === 1 ? a.lastDay : fmt(a.lastDays, { n: r.period_days })}</span>}
           <span>· {r.provider === "none" ? a.extractive : `${r.provider} / ${r.model}`}</span>
           {r.run_id && (
             <Link href={`/studio/runs/${r.run_id}`} className="ml-auto inline-flex items-center gap-1 font-medium text-evergreen hover:underline">
@@ -209,6 +239,7 @@ function Answer({ r }: { r: AskResponse }) {
           ))}
         </div>
         {r.tone_rationale && <p className="mt-4 text-sm text-muted">{r.tone_rationale}</p>}
+        <Confidence r={r} />
         {r.warnings.map((w) => (
           <p key={w} className="mt-3 rounded-[var(--radius-md)] bg-lychee/40 px-3 py-2 text-sm text-slate">
             {w}
@@ -235,6 +266,11 @@ function Answer({ r }: { r: AskResponse }) {
                   )}
                   <div className="flex flex-wrap items-center gap-1.5 text-xs text-muted">
                     <span>{c.source_name ?? a.unknownSource}</span>
+                    {c.source_tier && a.tiers[c.source_tier] && (
+                      <span className={clsx("rounded-full px-1.5 py-0.5 font-medium", c.source_tier === "major" ? "bg-light-sky text-evergreen" : c.source_tier === "own" ? "bg-stone text-slate" : "bg-lychee/50 text-slate")}>
+                        {a.tiers[c.source_tier]}
+                      </span>
+                    )}
                     <span>· {relTime(c.pub_date, locale)}</span>
                     <span className={clsx("rounded-full px-1.5 py-0.5 font-medium", TONE_PILL[c.tone_label] ?? TONE_PILL.neutral)}>{t.tone[c.tone_label as ToneLabel] ?? c.tone_label}</span>
                     {c.topics.slice(0, 2).map((tp) => (

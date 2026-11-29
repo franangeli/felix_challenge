@@ -12,6 +12,7 @@
 # excluded_sources: NewsData source_id of developer how-to platforms. Their articles stay in silver
 #   but never link to a company ("How to reduce your AWS bill" is not news about Amazon).
 # topics: fixed taxonomy; keywords matched in title/description/NewsData keywords.
+#   holdings is assigned by pattern (enrich/filings.py); shopping promotions count as consumer, never as M&A deals.
 
 query_groups:
   nvidia:      {volume: high, query: 'Nvidia OR NVDA OR "Jensen Huang"'}
@@ -123,10 +124,14 @@ excluded_sources: [devto, dzone, hackernoon, hashnode]
 
 topics:
   - {slug: earnings, name: Earnings & guidance, keywords: [earnings, quarterly results, revenue, profit, guidance, EPS, quarter, forecast, outlook, beat estimates, missed estimates]}
-  - {slug: markets, name: Stock & markets, keywords: [shares, stock, market cap, valuation, rally, sell-off, analyst, price target, upgrade, downgrade, investors]}
-  - {slug: product, name: Products & technology, keywords: [launch, product, chip, AI, model, drug, trial, approval, engine, platform, release, data center]}
-  - {slug: regulation, name: Regulation & policy, keywords: [regulator, regulation, antitrust, FTC, SEC, FDA, tariff, export controls, lawmakers, policy, probe, investigation]}
-  - {slug: legal, name: Legal, keywords: [lawsuit, court, judge, settlement, sued, litigation, verdict, fine]}
+  - {slug: markets, name: Stock & markets, keywords: [shares, stock, market cap, valuation, rally, sell-off, analyst, price target, upgrade, downgrade, investors, invested, invest, P/E]}
+  - {slug: product, name: Products & technology, keywords: [launch, product, chip, chips, GPU, GPUs, AI, model, drug, trial, approval, engine, platform, release, data center, servers, cloud, software, app, feature, benchmark]}
+  - {slug: regulation, name: Regulation & policy, keywords: [regulator, regulation, antitrust, FTC, SEC, FDA, tariff, export controls, export, exports, smuggling, smuggled, banned, sanctions, lawmakers, policy, probe, investigation]}
+  - {slug: legal, name: Legal, keywords: [lawsuit, suit, RICO, court, judge, settlement, sued, litigation, verdict, fine]}
   - {slug: deals, name: M&A & partnerships, keywords: [acquisition, acquire, merger, deal, partnership, stake, buyback, investment, joint venture]}
-  - {slug: operations, name: Operations & workforce, keywords: [layoffs, jobs, hiring, factory, plant, supply chain, strike, workers, expansion, outage, delivery, logistics, warehouse]}
-  - {slug: leadership, name: Leadership, keywords: [CEO, chief executive, CFO, board, succession, resigns, appointed, executive]}
+  - {slug: operations, name: Operations & workforce, keywords: [layoffs, jobs, hiring, factory, plant, supply chain, strike, workers, expansion, outage, delivery, logistics, warehouse, shipments]}
+  - {slug: leadership, name: Leadership, keywords: [CEO, chief executive, CFO, board, succession, resigns, appointed, executive, founder, chairman]}
+  - {slug: consumer, name: Consumer & retail sales, keywords: [Black Friday, Cyber Monday, Cyber Week, holiday shopping, shoppers, discount, discounts, free shipping, Prime Day, deals]}
+  # Fund position changes (13F filings). Detected by pattern in enrich/filings.py, not by keywords;
+  # an article tagged holdings gets no other topic.
+  - {slug: holdings, name: Institutional filings, keywords: []}

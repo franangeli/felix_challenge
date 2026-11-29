@@ -7,7 +7,9 @@ import { useEffect, useRef, useState } from "react";
 import { EASE_FELIX, GrowBar, Stagger, StaggerItem, SwapNumber } from "@/components/motion";
 import { TickerBadge } from "@/components/shell/TickerBadge";
 import { useI18n } from "@/i18n/client";
-import { dayMonth, fmt, num, signed } from "@/lib/format";
+import { dayMonth, daysLabel, fmt, num, signed } from "@/lib/format";
+
+const MIN_DAYS_FOR_CHART = 7;
 
 type Metric = "articles" | "tone" | "credits";
 type Group = "day" | "company" | "topic";
@@ -73,6 +75,8 @@ export function Reports({ initial }: { initial: ReportData }) {
   const isTone = data.metric === "tone";
   const max = Math.max(1e-9, ...data.rows.map((x) => Math.abs(x.value ?? 0)));
   const sum = data.rows.reduce((s, x) => s + (x.value ?? 0), 0);
+  // A by-day chart with a handful of bars says less than the table: show the table and say why.
+  const fewDays = data.group === "day" && data.rows.length > 0 && data.rows.length < MIN_DAYS_FOR_CHART;
 
   function exportCsv() {
     const head = ["key", "label", data.metric, "articles"].join(",");
@@ -135,6 +139,8 @@ export function Reports({ initial }: { initial: ReportData }) {
 
           {data.rows.length === 0 ? (
             <p className="mt-6 text-sm text-muted">{r.empty}</p>
+          ) : fewDays ? (
+            <p className="mt-6 rounded-[var(--radius-md)] bg-linen px-4 py-3 text-sm text-slate-70">{fmt(r.fewDays, { days: daysLabel(data.rows.length, locale) })}</p>
           ) : (
             <div className="mt-6 overflow-x-auto pb-1">
               <div className="flex h-56 min-w-full items-end gap-1.5" style={{ width: data.rows.length > 16 ? `${data.rows.length * 2.25}rem` : undefined }}>

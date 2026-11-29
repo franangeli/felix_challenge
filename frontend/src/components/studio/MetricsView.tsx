@@ -208,7 +208,10 @@ function Daily({ daily }: { daily: MetricsData["daily"] }) {
         </div>
       }
     >
-      <div className="flex h-48 items-end justify-center gap-2">
+      {daily.length < 2 ? (
+        <p className="flex h-48 items-center justify-center rounded-[var(--radius-md)] bg-linen px-4 text-center text-sm text-muted">{m.perDayFew}</p>
+      ) : (
+        <div className="flex h-48 items-end justify-center gap-2">
         {daily.map((d, i) => (
           <div key={d.day} className="flex h-full max-w-16 flex-1 flex-col items-center gap-1.5">
             <span className="text-[0.65rem] tabular-nums text-muted">
@@ -220,7 +223,8 @@ function Daily({ daily }: { daily: MetricsData["daily"] }) {
             <span className="text-[0.65rem] text-muted">{dayMonth(d.day, locale)}</span>
           </div>
         ))}
-      </div>
+        </div>
+      )}
     </Panel>
   );
 }
