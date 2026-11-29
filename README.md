@@ -2,7 +2,9 @@
 
 Collects news about 11 companies (12 tickers) from [NewsData.io](https://newsdata.io) on the free plan, stores everything in Postgres, and answers **"What has the news said about AMZN?"** with a summary, the overall tone and cited sources. Web app in English and Spanish, REST API, and an in-app studio to inspect and tune the agent.
 
-![Overview](docs/img/dashboard.png)
+[![One-minute overview: make install on a fresh clone, then the app](docs/media/overview.gif)](docs/media/overview.mp4)
+
+<sub>One minute: the real `make install` on a fresh clone (sped up where it only waits), then the app. [MP4 version](docs/media/overview.mp4) · how it is made: [docs/video](docs/video/README.md).</sub>
 
 **Contents:** [The challenge](#the-challenge) · [Quickstart](#quickstart) · [How it works](#how-it-works) · [Why these services](#why-these-services) · [Decisions and trade-offs](#decisions-and-trade-offs) · [How I worked](#how-i-worked) · [Use of AI](#use-of-ai) · [Repository map](#repository-map)
 
