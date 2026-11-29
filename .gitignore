@@ -1,6 +1,8 @@
 docs/challenge_mail.txt
 .env
 .env.*
+.install.log
+.install.state*
 
 __pycache__/
 *.pyc

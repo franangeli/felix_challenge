@@ -62,6 +62,29 @@ jobs:
       - name: Build
         run: npm run build
 
+  installer:
+    # `make install` (docs/work/06-terminal-installer): plain mode on a fresh clone, no keys.
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: ShellCheck
+        run: shellcheck -S warning -s bash install.sh scripts/install.sh scripts/lib/tui.sh scripts/setup.sh
+      - name: Guided install, non-interactive
+        run: NONINTERACTIVE=1 ./install.sh </dev/null 2>&1 | tee out.txt
+      - name: Plain output, PASS, no secrets in the log
+        run: |
+          grep -q 'verify: PASS' out.txt
+          ! grep -q $'\033' out.txt
+          leaks=0
+          while IFS='=' read -r k v; do
+            case "$k" in *PASSWORD*|*SECRET*|*KEY*) [ ${#v} -ge 8 ] && grep -qF "$v" .install.log && { echo "secret in log: $k"; leaks=1; } ;; esac
+          done < .env
+          [ $leaks -eq 0 ]
+      - name: Logs on failure
+        if: failure()
+        run: tail -n 80 .install.log; docker compose ps -a
+
   install-smoke:
     # What a reviewer (or an agent) does on a fresh clone: AGENTS.md runbook, no keys.
     runs-on: ubuntu-latest

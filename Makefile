@@ -3,10 +3,13 @@ SHELL := /bin/bash
 COMPOSE := docker compose
 
 .DEFAULT_GOAL := help
-.PHONY: help setup up down logs ps test lint migrate config reset build check-env demo ingest relink retag doctor verify diagrams up-obs
+.PHONY: help install setup up down logs ps test lint migrate config reset build check-env demo ingest relink retag doctor verify diagrams up-obs
 
 help: ## Show available commands
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-10s\033[0m %s\n", $$1, $$2}'
+
+install: ## Guided install from a fresh clone: checks, questions, build, first data, verify (start here)
+	@bash scripts/install.sh
 
 setup: ## Create or update .env interactively (API keys, LLM provider, interval)
 	@bash scripts/setup.sh
