@@ -95,3 +95,31 @@ def run_enrich(engine: Engine, embedder: Embedder, batch_size: int = 256) -> Enr
             )
     log.info("enrich.done", **asdict(summary))
     return summary
+
+
+def run_retag(engine: Engine) -> tuple[int, int]:
+    """Recompute topics for every enriched article from its silver text (the taxonomy changed).
+
+    Returns (articles whose topics changed, articles checked). Tone and embeddings are untouched.
+    """
+    onto = load_ontology()
+    changed = 0
+    with engine.begin() as conn:
+        rows = conn.execute(
+            text("""SELECT a.article_id, a.title, a.description, a.keywords,
+                           (SELECT f.topics FROM gold.article_fact f WHERE f.article_id = a.article_id LIMIT 1) AS topics
+                    FROM silver.article a
+                    WHERE EXISTS (SELECT 1 FROM gold.article_fact f WHERE f.article_id = a.article_id)""")
+        ).all()
+        for r in rows:
+            topics = tag_topics(onto, r.title, r.description, r.keywords)
+            if list(r.topics or []) != topics:
+                conn.execute(
+                    text(
+                        "UPDATE gold.article_fact SET topics = :t, enriched_at = now() WHERE article_id = :id"
+                    ),
+                    {"t": topics, "id": r.article_id},
+                )
+                changed += 1
+    log.info("retag.done", changed=changed, articles=len(rows))
+    return changed, len(rows)

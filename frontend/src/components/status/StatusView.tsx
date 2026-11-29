@@ -19,7 +19,6 @@ export function StatusView({ s }: { s: Status }) {
   const p = t.statusPage;
   const used = s.credits.credits_today;
   const budget = s.credits.daily_budget;
-  const layerNames = p.layerNames as Record<string, string>;
 
   return (
     <Stagger className="space-y-5" step={0.06}>
@@ -47,22 +46,7 @@ export function StatusView({ s }: { s: Status }) {
       </StaggerItem>
 
       <StaggerItem>
-        <section className="rounded-[var(--radius-lg)] border border-line bg-white p-5 shadow-[var(--shadow-card)]">
-          <div className="flex flex-wrap items-baseline justify-between gap-2">
-            <h2 className="font-display text-base font-bold">{p.layers}</h2>
-            <span className="text-xs text-muted">{p.layersHint}</span>
-          </div>
-          <div className="mt-4 grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-6">
-            {Object.entries(s.layers).map(([k, v]) => (
-              <div key={k} className={clsx("rounded-[var(--radius-md)] p-3", k === "gold" ? "bg-soft-lime/50" : k.startsWith("pending") && v > 0 ? "bg-lychee/40" : "bg-linen")}>
-                <div className="text-[0.65rem] font-medium uppercase tracking-wide text-slate-70">{layerNames[k] ?? k}</div>
-                <div className="mt-1 font-display text-2xl font-bold">
-                  <SwapNumber value={num(v as number, locale)} />
-                </div>
-              </div>
-            ))}
-          </div>
-        </section>
+        <Funnel s={s} />
       </StaggerItem>
 
       <div className="grid gap-3 lg:grid-cols-2">
@@ -148,5 +132,49 @@ function Stat({ label, value, hint }: { label: string; value: string; hint?: str
       </div>
       {hint && <div className="text-xs text-muted">{hint}</div>}
     </div>
+  );
+}
+
+
+/** Fetched -> unique -> about a tracked company -> news, each step with the reason for the drop.
+ *  Numbers are distinct articles; article–company links are noted apart (one article, two companies). */
+function Funnel({ s }: { s: Status }) {
+  const { t, locale } = useI18n();
+  const p = t.statusPage;
+  const f = s.funnel;
+  const news = f.linked - f.filings;
+  const steps = [
+    { key: "fetched", label: p.steps.fetched, value: f.fetched, hint: p.steps.fetchedHint },
+    { key: "unique", label: p.steps.unique, value: f.unique_articles, hint: fmt(p.steps.uniqueHint, { n: num(f.duplicates, locale) }) },
+    { key: "linked", label: p.steps.linked, value: f.linked, hint: fmt(p.steps.linkedHint, { n: num(f.not_linked, locale) }) },
+    { key: "news", label: p.steps.news, value: news, hint: fmt(p.steps.newsHint, { n: num(f.filings, locale) }) },
+  ];
+  const max = Math.max(1, f.fetched);
+  return (
+    <section className="rounded-[var(--radius-lg)] border border-line bg-white p-5 shadow-[var(--shadow-card)]">
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <h2 className="font-display text-base font-bold">{p.funnel}</h2>
+        <span className="text-xs text-muted">{p.funnelHint}</span>
+      </div>
+      <ol className="mt-4 space-y-3">
+        {steps.map((st, i) => (
+          <li key={st.key} className="grid grid-cols-[minmax(0,10rem)_1fr] items-center gap-3 md:grid-cols-[12rem_1fr_minmax(0,22rem)]">
+            <div>
+              <div className="text-[0.65rem] font-medium uppercase tracking-wide text-slate-70">{st.label}</div>
+              <div className="font-display text-2xl font-bold">
+                <SwapNumber value={num(st.value, locale)} />
+              </div>
+            </div>
+            <div className="relative h-3 overflow-hidden rounded-full bg-stone">
+              <GrowBar value={st.value / max} direction="horizontal" className={clsx("rounded-full", st.key === "news" ? "bg-lime" : "bg-evergreen")} delay={0.15 + i * 0.08} />
+            </div>
+            <p className="col-span-2 text-xs text-muted md:col-span-1">{st.hint}</p>
+          </li>
+        ))}
+      </ol>
+      <p className="mt-4 text-xs text-muted">
+        {fmt(p.linksNote, { links: num(f.links, locale), t: num(s.layers.pending_transform ?? 0, locale), e: num(s.layers.pending_enrich ?? 0, locale) })}
+      </p>
+    </section>
   );
 }

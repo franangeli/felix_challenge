@@ -161,6 +161,7 @@ API: `POST /api/ask`, `POST /api/ask/stream` (server-sent events, one per node),
 
 - **Next.js** in Felix's visual identity ([ADR 0010](docs/adr/0010-frontend-design-system.md)), English and Spanish, desktop and mobile: overview (KPIs, 14-day volume, tone by company, story of the moment), news board (kanban by tone or topic), company pages, free questions with citations, reports with CSV export, pipeline status.
 - **Where to look:** `/status` for the user (is news arriving, credits left), the Agent Studio for the agent, the Airflow UI for pipeline runs.
+- **Fund filings, repeated stories, source tiers** ([ADR 0013](docs/adr/0013-filings-stories-source-tiers.md)): 13F headlines ("X LLC sold 19,734 AMZN shares") get a `holdings` topic and become one point in the digest instead of drowning the news. Syndicated copies are shown once. Each cited source shows its reach (major outlet, small site, company source), and `/status` shows the funnel from fetched to news, with the reason for every drop.
 - **Optional logs dashboard** ([ADR 0012](docs/adr/0012-observability-optional.md)): every service logs JSON to stdout. `make up-obs` adds Vector, which ships those logs to Loki, and Grafana with a provisioned dashboard: search the logs of all services at once, plus credits, API errors, requests per hour, new articles per run and agent latency per node over time. It is off by default because most of its panels repeat what the app already shows and it adds ~300 MB RAM; it pays off when operating the platform for weeks, not when evaluating it.
 
 ---
@@ -202,7 +203,7 @@ Each one earns its place against a requirement; the trade-off is written down so
 
 **Known limits:** the free plan delays articles by about 12 hours and returns 10 per credit. NewsData does not document when the daily quota resets, so the ledger uses the UTC day and the API header as ground truth. The API has no authentication: it is meant for local use and binds to localhost.
 
-**Next steps (not done):** merge syndicated press releases that arrive with different titles (for example the many "ROSEN, LEADING INVESTOR COUNSEL…" notices); a relevance report measuring linked share and precision over 24 h of live data ([ticket 15](docs/work/02-relevance-rule/tickets/15-relevance-report.md)); API authentication if it ever leaves localhost; an evaluation set for summaries.
+**Next steps (not done):** cluster syndicated stories with embeddings (lists already collapse near-identical titles of the same company, and fund filings are grouped apart, ADR 0013) (for example the many "ROSEN, LEADING INVESTOR COUNSEL…" notices); a relevance report measuring linked share and precision over 24 h of live data ([ticket 15](docs/work/02-relevance-rule/tickets/15-relevance-report.md)); API authentication if it ever leaves localhost; an evaluation set for summaries.
 
 ---
 

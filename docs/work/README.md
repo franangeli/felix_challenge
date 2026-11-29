@@ -15,5 +15,6 @@ Exceptions: round 01 predates the per-ticket files, so its tickets live only in 
 | [02-relevance-rule](02-relevance-rule/) | 10-15 | Only link articles that are about the company; spend credits on relevant news |
 | [03-frontend-redesign](03-frontend-redesign/) | 16-20 | Felix design, EN/ES, mobile, board, reports |
 | [04-agent-studio](04-agent-studio/) | 21-25 | Traces per node, versioned prompts, metrics |
+| [05-ux-review](05-ux-review/) | - | 18 fixes from reviewing the app as the challenge reviewer (one intent, one PR) |
 
 Templates for a new round: [_templates/](_templates/). Architecture decisions live in [docs/adr/](../adr/).

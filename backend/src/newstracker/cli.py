@@ -125,6 +125,17 @@ def relink() -> None:
     )
 
 
+@app.command("retag")
+def retag() -> None:
+    """Re-apply topic tagging (incl. institutional filings) to every stored fact. No API calls, 0 credits."""
+    _bootstrap("retag")
+    from newstracker.db import get_engine
+    from newstracker.enrich.gold import run_retag
+
+    changed, total = run_retag(get_engine())
+    typer.echo(f"retag: {changed} of {total} article(s) changed topics")
+
+
 @app.command("demo")
 def demo() -> None:
     """Load the SYNTHETIC demo dataset (no API key needed) and run transform + enrich."""

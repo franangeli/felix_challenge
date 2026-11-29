@@ -84,11 +84,13 @@ export function GrowBar({
   className,
   direction = "vertical",
   delay = 0,
+  children,
 }: {
   value: number;
   className?: string;
   direction?: "vertical" | "horizontal";
   delay?: number;
+  children?: React.ReactNode;
 }) {
   const v = Math.max(0, Math.min(1, value));
   const vertical = direction === "vertical";
@@ -98,7 +100,9 @@ export function GrowBar({
       initial={vertical ? { height: "0%" } : { width: "0%" }}
       animate={vertical ? { height: `${v * 100}%` } : { width: `${v * 100}%` }}
       transition={{ duration: 0.7, ease: EASE_FELIX, delay }}
-    />
+    >
+      {children}
+    </motion.div>
   );
 }
 

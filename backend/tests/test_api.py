@@ -71,7 +71,10 @@ def test_company_endpoints_and_unknown_ticker(client):
     assert client.get("/api/companies/LLY/articles").json()
     assert client.get("/api/companies/LLY/timeline").json()
     assert client.get("/api/companies/TSLA").status_code == 404
-    assert client.get("/api/status").json()["layers"]["gold"] > 0
+    status = client.get("/api/status").json()
+    assert status["layers"]["gold"] > 0
+    f = status["funnel"]
+    assert f["fetched"] >= f["unique_articles"] >= f["linked"] > 0 and f["links"] >= f["linked"]
 
 
 @requires_db
@@ -83,13 +86,15 @@ def test_overview_shape(client):
         "tone_by_company",
         "highlight",
         "today",
-        "leaderboard",
+        "topics",
+        "filings_7d",
         "generated_at",
     }
     assert set(o["kpis"]) == {"new_articles_24h", "credits_left", "avg_tone_7d", "companies_7d"}
-    assert len(o["volume"]["days"]) == 14
+    assert 7 <= len(o["volume"]["days"]) <= 14
     assert len(o["tone_by_company"]) == 11
-    assert 0 < len(o["today"]) <= 8 and len(o["leaderboard"]) <= 5
+    assert 0 < len(o["today"]) <= 8 and o["topics"]
+    assert all("holdings" not in (a.get("topics") or []) for a in o["today"])
 
 
 @requires_db

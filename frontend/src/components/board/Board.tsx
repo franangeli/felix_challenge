@@ -2,7 +2,7 @@
 
 import clsx from "clsx";
 import { AnimatePresence, LayoutGroup, motion } from "motion/react";
-import { ExternalLink } from "lucide-react";
+import { ExternalLink, EyeOff } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { EASE_FELIX } from "@/components/motion";
 import { TickerBadge } from "@/components/shell/TickerBadge";
@@ -26,6 +26,10 @@ export interface BoardData {
   group: "tone" | "topic";
   days: number;
   company: string | null;
+  filings: boolean;
+  filings_hidden: number;
+  per_column: number;
+  articles: number;
   total: number;
   columns: { key: string; count: number; articles: BoardArticle[] }[];
 }
@@ -37,7 +41,7 @@ export function Board({ initial, tickers }: { initial: BoardData; tickers: strin
   const { t, locale } = useI18n();
   const b = t.board;
   const [data, setData] = useState(initial);
-  const [filters, setFilters] = useState({ company: initial.company ?? "", days: initial.days, group: initial.group });
+  const [filters, setFilters] = useState({ company: initial.company ?? "", days: initial.days, group: initial.group, filings: initial.filings, perColumn: initial.per_column });
   const [loading, setLoading] = useState(false);
   const first = useRef(true);
 
@@ -47,8 +51,9 @@ export function Board({ initial, tickers }: { initial: BoardData; tickers: strin
       return;
     }
     const ctrl = new AbortController();
-    const qs = new URLSearchParams({ days: String(filters.days), group: filters.group, ...(filters.company ? { company: filters.company } : {}) });
+    const qs = new URLSearchParams({ days: String(filters.days), group: filters.group, filings: String(filters.filings), ...(filters.company ? { company: filters.company } : {}) });
     window.history.replaceState(null, "", `/board?${qs}`);
+    qs.set("per_column", String(filters.perColumn));
     setLoading(true);
     fetch(`/api/articles?${qs}`, { signal: ctrl.signal })
       .then((r) => r.json())
@@ -67,12 +72,26 @@ export function Board({ initial, tickers }: { initial: BoardData; tickers: strin
         <div>
           <h1 className="font-display text-3xl font-bold md:text-4xl">{b.title}</h1>
           <p className="mt-1 text-sm text-muted">
-            {b.subtitle} · {fmt(b.total, { n: data.total })}
+            {b.subtitle} · {fmt(b.total, { n: data.total, articles: data.articles })}
+          </p>
+          <p className="mt-1 flex flex-wrap items-center gap-2 text-xs text-muted">
+            {data.filings ? (
+              <button type="button" onClick={() => setFilters((f) => ({ ...f, filings: false }))} className="inline-flex items-center gap-1 font-medium text-evergreen hover:underline">
+                <EyeOff size={12} /> {b.hideFilings}
+              </button>
+            ) : data.filings_hidden > 0 ? (
+              <>
+                <span>{fmt(b.filingsHidden, { n: data.filings_hidden })}</span>
+                <button type="button" onClick={() => setFilters((f) => ({ ...f, filings: true }))} className="font-medium text-evergreen hover:underline">
+                  {b.showFilings}
+                </button>
+              </>
+            ) : null}
           </p>
         </div>
         <div className="flex gap-1 rounded-full bg-stone p-1 text-sm">
           {(["tone", "topic"] as const).map((g) => (
-            <button key={g} type="button" onClick={() => setFilters((f) => ({ ...f, group: g }))} className={clsx("relative isolate rounded-full px-4 py-1.5 font-medium", filters.group === g ? "text-slate" : "text-muted")}>
+            <button key={g} type="button" onClick={() => setFilters((f) => ({ ...f, group: g, perColumn: 30 }))} className={clsx("relative isolate rounded-full px-4 py-1.5 font-medium", filters.group === g ? "text-slate" : "text-muted")}>
               {filters.group === g && <motion.span layoutId="board-group" className="absolute inset-0 -z-10 rounded-full bg-white shadow-[var(--shadow-card)]" />}
               {g === "tone" ? b.byTone : b.byTopic}
             </button>
@@ -82,16 +101,16 @@ export function Board({ initial, tickers }: { initial: BoardData; tickers: strin
 
       <div className="-mx-4 flex items-center gap-2 overflow-x-auto px-4 pb-1 md:mx-0 md:flex-wrap md:px-0">
         {(["1", "7", "30"] as const).map((d) => (
-          <Pill key={d} active={filters.days === Number(d)} onClick={() => setFilters((f) => ({ ...f, days: Number(d) }))}>
+          <Pill key={d} active={filters.days === Number(d)} onClick={() => setFilters((f) => ({ ...f, days: Number(d), perColumn: 30 }))}>
             {b.period[d]}
           </Pill>
         ))}
         <span className="mx-1 h-5 w-px shrink-0 bg-line" />
-        <Pill active={!filters.company} onClick={() => setFilters((f) => ({ ...f, company: "" }))}>
+        <Pill active={!filters.company} onClick={() => setFilters((f) => ({ ...f, company: "", perColumn: 30 }))}>
           {b.all}
         </Pill>
         {tickers.map((tk) => (
-          <Pill key={tk} active={filters.company === tk} onClick={() => setFilters((f) => ({ ...f, company: tk }))}>
+          <Pill key={tk} active={filters.company === tk} onClick={() => setFilters((f) => ({ ...f, company: tk, perColumn: 30 }))}>
             {tk}
           </Pill>
         ))}
@@ -154,6 +173,16 @@ export function Board({ initial, tickers }: { initial: BoardData; tickers: strin
                   ))}
                 </AnimatePresence>
                 {col.articles.length === 0 && <p className="px-1 py-6 text-center text-xs text-muted">{b.empty}</p>}
+                {col.count > col.articles.length && (
+                  <button
+                    type="button"
+                    disabled={loading}
+                    onClick={() => setFilters((f) => ({ ...f, perColumn: Math.min(200, f.perColumn + 30) }))}
+                    className="w-full rounded-[var(--radius-md)] border border-dashed border-concrete bg-white/60 py-2 text-xs font-medium text-slate hover:bg-white disabled:opacity-50"
+                  >
+                    {b.more} · {col.articles.length}/{col.count}
+                  </button>
+                )}
               </div>
             </motion.section>
           ))}

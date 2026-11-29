@@ -16,11 +16,12 @@ from sqlalchemy import text
 from newstracker import __version__
 from newstracker.agent.schemas import AskRequest, AskResponse
 from newstracker.agent.service import NewsAgent
-from newstracker.api.overview import build_board, build_overview, build_report
+from newstracker.api.overview import build_board, build_overview, build_report, dedupe_feed
 from newstracker.api.studio import public as studio_public
 from newstracker.api.studio import router as studio_router
 from newstracker.config import get_settings
 from newstracker.db import get_engine
+from newstracker.enrich.filings import HOLDINGS_TOPIC
 from newstracker.logging import configure_logging, get_logger
 from newstracker.ontology import load_ontology
 
@@ -101,16 +102,19 @@ def companies(days: int = Query(7, ge=1, le=90)) -> list[dict[str, Any]]:
     stats = {
         r["slug"]: r
         for r in _rows(
-            """SELECT c.slug, count(f.article_id) AS articles, avg(f.tone_score) AS avg_tone,
-                      count(*) FILTER (WHERE f.tone_label = 'positive') AS positive,
-                      count(*) FILTER (WHERE f.tone_label = 'neutral') AS neutral,
-                      count(*) FILTER (WHERE f.tone_label = 'negative') AS negative,
+            """SELECT c.slug, count(f.article_id) AS articles,
+                      count(f.article_id) FILTER (WHERE :holdings = ANY(f.topics)) AS filings,
+                      avg(f.tone_score) FILTER (WHERE NOT (:holdings = ANY(f.topics))) AS avg_tone,
+                      count(*) FILTER (WHERE f.tone_label = 'positive' AND NOT (:holdings = ANY(f.topics))) AS positive,
+                      count(*) FILTER (WHERE f.tone_label = 'neutral' AND NOT (:holdings = ANY(f.topics))) AS neutral,
+                      count(*) FILTER (WHERE f.tone_label = 'negative' AND NOT (:holdings = ANY(f.topics))) AS negative,
                       max(f.pub_date) AS last_article_at
                FROM ontology.company c
                LEFT JOIN gold.article_fact f ON f.company_id = c.id
                     AND f.pub_date >= now() - make_interval(days => :days)
                GROUP BY c.slug""",
             days=days,
+            holdings=HOLDINGS_TOPIC,
         )
     }
     out = []
@@ -123,6 +127,7 @@ def companies(days: int = Query(7, ge=1, le=90)) -> list[dict[str, Any]]:
                 "sector": c.sector,
                 "tickers": c.tickers,
                 "articles": s.get("articles", 0),
+                "filings": s.get("filings", 0),
                 "avg_tone": s.get("avg_tone"),
                 "positive": s.get("positive", 0),
                 "neutral": s.get("neutral", 0),
@@ -156,29 +161,38 @@ def company_articles(
     limit: int = Query(50, ge=1, le=200),
 ) -> list[dict[str, Any]]:
     c = _company_or_404(ticker)
-    return _rows(
-        """SELECT article_id, title, description, link, source_name, pub_date, tone_label, tone_score, topics
+    rows = _rows(
+        """SELECT article_id, title, description, link, source_name, source_priority, pub_date,
+                  tone_label, tone_score, topics
            FROM gold.article_view
            WHERE company_slug = :slug AND pub_date >= now() - make_interval(days => :days)
              AND (CAST(:topic AS text) IS NULL OR CAST(:topic AS text) = ANY(topics))
-           ORDER BY pub_date DESC NULLS LAST LIMIT :limit""",
+           ORDER BY pub_date DESC NULLS LAST LIMIT :fetch""",
         slug=c.slug,
         days=days,
         topic=topic,
-        limit=limit,
+        fetch=limit * 2,
     )
+    return dedupe_feed(rows, limit)  # syndicated copies once
 
 
 @app.get("/api/companies/{ticker}/timeline", tags=["companies"])
 def company_timeline(ticker: str, days: int = Query(30, ge=1, le=90)) -> list[dict[str, Any]]:
     c = _company_or_404(ticker)
+    # Tone counts leave fund filings out (same rule as the digest); `filings` counts them per day.
     return _rows(
-        """SELECT d.day, d.articles, d.avg_tone, d.positive, d.neutral, d.negative
-           FROM gold.company_daily d JOIN ontology.company c ON c.id = d.company_id
-           WHERE c.slug = :slug AND d.day >= date_trunc('day', now()) - make_interval(days => :days)
-           ORDER BY d.day""",
+        """SELECT date_trunc('day', f.pub_date) AS day, count(*) AS articles,
+                  count(*) FILTER (WHERE :holdings = ANY(f.topics)) AS filings,
+                  avg(f.tone_score) FILTER (WHERE NOT (:holdings = ANY(f.topics))) AS avg_tone,
+                  count(*) FILTER (WHERE f.tone_label = 'positive' AND NOT (:holdings = ANY(f.topics))) AS positive,
+                  count(*) FILTER (WHERE f.tone_label = 'neutral' AND NOT (:holdings = ANY(f.topics))) AS neutral,
+                  count(*) FILTER (WHERE f.tone_label = 'negative' AND NOT (:holdings = ANY(f.topics))) AS negative
+           FROM gold.article_fact f JOIN ontology.company c ON c.id = f.company_id
+           WHERE c.slug = :slug AND f.pub_date >= date_trunc('day', now()) - make_interval(days => :days)
+           GROUP BY 1 ORDER BY 1""",
         slug=c.slug,
         days=days,
+        holdings=HOLDINGS_TOPIC,
     )
 
 
@@ -194,10 +208,12 @@ def articles_board(
     company: str | None = Query(None, description="Ticker or slug; omit for all companies"),
     days: int = Query(7, ge=1, le=90),
     group: Literal["tone", "topic"] = "tone",
+    filings: bool = Query(False, description="Include fund filings (13F position changes)"),
+    per_column: int = Query(30, ge=1, le=200, description="Cards per column"),
 ) -> dict[str, Any]:
     """News board: stored articles as columns by tone or by topic, newest first, syndicated copies collapsed."""
     with get_engine().connect() as conn:
-        return build_board(conn, company, days, group)
+        return build_board(conn, company, days, group, filings=filings, per_column=per_column)
 
 
 @app.get("/api/reports", tags=["companies"])
@@ -223,6 +239,18 @@ def status() -> dict[str, Any]:
                   count(*) FILTER (WHERE http_status IS DISTINCT FROM 200
                                    AND called_at > now() - interval '1 day') AS errors_24h
            FROM ops.credit_ledger"""
+    )[0]
+    funnel = _rows(
+        """SELECT (SELECT count(*) FROM bronze.article_raw) AS fetched,
+                  (SELECT count(*) FROM silver.article WHERE duplicate_of IS NOT NULL) AS duplicates,
+                  (SELECT count(*) FROM silver.article WHERE duplicate_of IS NULL) AS unique_articles,
+                  (SELECT count(DISTINCT article_id) FROM gold.article_fact) AS linked,
+                  (SELECT count(*) FROM gold.article_fact) AS links,
+                  (SELECT count(DISTINCT article_id) FROM gold.article_fact WHERE :holdings = ANY(topics)) AS filings,
+                  (SELECT count(*) FROM silver.article a WHERE a.duplicate_of IS NULL AND a.enriched_at IS NOT NULL
+                      AND NOT EXISTS (SELECT 1 FROM silver.article_company l WHERE l.article_id = a.article_id))
+                      AS not_linked""",
+        holdings=HOLDINGS_TOPIC,
     )[0]
     layers = _rows(
         """SELECT (SELECT count(*) FROM bronze.article_raw) AS bronze,
@@ -254,6 +282,7 @@ def status() -> dict[str, Any]:
         "newsdata_key_configured": settings.newsdata_api_key is not None,
         "llm": {"provider": settings.llm_provider, "model": settings.resolved_llm_model},
         "layers": layers,
+        "funnel": funnel,
         "runs": runs,
         "query_groups": groups,
         "generated_at": datetime.now().astimezone().isoformat(),

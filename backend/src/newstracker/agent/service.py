@@ -12,7 +12,7 @@ from newstracker.agent.graph import build_graph, final_tone
 from newstracker.agent.providers import SummarizeFn, structured_summarizer
 from newstracker.agent.registry import ActiveConfig
 from newstracker.agent.schemas import AskResponse
-from newstracker.agent.summarize import PROMPT_VERSION
+from newstracker.agent.summarize import PROMPT_LABEL, split_filings
 from newstracker.agent.tracing import Tracer, persist
 from newstracker.config import Settings
 from newstracker.enrich.embeddings import get_embedder
@@ -57,6 +57,7 @@ class NewsAgent:
             tone=final_tone(articles),
             tone_rationale=digest.tone_rationale,
             citations=[a for a in articles if a.ref in cited] or articles[:10],
+            filings=len(split_filings(articles)[1]),
             provider=self.provider,
             model=self.model,
             warnings=state.get("warnings", []),
@@ -76,7 +77,7 @@ class NewsAgent:
         return Tracer(
             question=question,
             lang=lang,
-            prompt_version=cfg.prompt_label if cfg else PROMPT_VERSION,
+            prompt_version=cfg.prompt_label if cfg else PROMPT_LABEL,
             params_version=cfg.params_label if cfg else None,
             is_draft=draft is not None,
             draft_hash=draft,

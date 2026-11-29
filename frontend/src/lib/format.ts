@@ -32,3 +32,9 @@ export function weekday(isoDay: string, locale: Locale): string {
 export function dayMonth(isoDay: string, locale: Locale): string {
   return new Intl.DateTimeFormat(TAG[locale], { day: "numeric", month: "short", timeZone: "UTC" }).format(new Date(`${isoDay}T00:00:00Z`));
 }
+
+/** "1 day" / "3 days" (and Spanish), so templates never show "day(s)". */
+export function daysLabel(n: number, locale: Locale): string {
+  if (locale === "es") return n === 1 ? "1 día" : `${num(n, locale)} días`;
+  return n === 1 ? "1 day" : `${num(n, locale)} days`;
+}

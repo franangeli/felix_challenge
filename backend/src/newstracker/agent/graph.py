@@ -18,7 +18,16 @@ from newstracker.agent import retrieval
 from newstracker.agent.providers import SummarizeFn
 from newstracker.agent.router import route_question
 from newstracker.agent.schemas import Article, Bullet, Digest, Usage
-from newstracker.agent.summarize import aggregate_tone, build_prompt, clean_digest, extractive_digest
+from newstracker.agent.summarize import (
+    TOPIC_GUIDE,
+    aggregate_tone,
+    build_prompt,
+    clean_digest,
+    extractive_digest,
+    split_filings,
+    tone_focus,
+    with_filings,
+)
 from newstracker.agent.tracing import traced
 from newstracker.enrich.embeddings import Embedder
 from newstracker.ontology.model import Ontology
@@ -169,9 +178,18 @@ def build_graph(
                 ),
                 "attempts": attempts,
             }
-        if summarize_fn is None:
+        lang = state.get("lang", "en")
+        news, filings = split_filings(arts)
+        if summarize_fn is None or not news:
             start = time.perf_counter()
-            digest = extractive_digest(arts, onto, lang=state.get("lang", "en"))
+            digest = (
+                extractive_digest(news, onto, lang=lang)
+                if news
+                else Digest(overview="", bullets=[], tone_rationale="")
+            )
+            digest = with_filings(digest, filings, lang)
+            if not news:
+                digest = digest.model_copy(update=_filings_only_text(len(filings), lang))
             usage = Usage(
                 node="summarize",
                 provider="none",
@@ -182,16 +200,18 @@ def build_graph(
         focus = (
             f"companies: {', '.join(state['companies']) or 'any'}; topics: "
             f"{', '.join(state['topics']) or 'any'}; last {state['days']} day(s)"
+            + TOPIC_GUIDE
+            + tone_focus(aggregate_tone(news))
         )
         cfg = state.get("config")
         prompt = build_prompt(
             state["question"],
             focus,
-            arts,
+            news,
             onto,
             state.get("feedback", ""),
             template=cfg.prompt if cfg else None,
-            lang=state.get("lang", "en"),
+            lang=lang,
         )
         result = (
             summarize_fn(prompt, params=cfg.params)
@@ -207,7 +227,7 @@ def build_graph(
             latency_ms=result.latency_ms,
         )
         return {
-            "digest": clean_digest(result.digest),
+            "digest": with_filings(clean_digest(result.digest), filings, lang),
             "attempts": attempts,
             "usage": [*state.get("usage", []), usage],
             "prompt": prompt,
@@ -255,4 +275,18 @@ def build_graph(
 
 
 def final_tone(articles: list[Article]):
-    return aggregate_tone(articles)
+    """Tone of the news; fund filings only count when there is nothing else."""
+    news, _ = split_filings(articles)
+    return aggregate_tone(news or articles)
+
+
+def _filings_only_text(n: int, lang: str) -> dict[str, str]:
+    if lang == "es":
+        return {
+            "overview": f"En este período solo hay {n} reporte(s) de fondos (13F) y ninguna otra noticia.",
+            "tone_rationale": "Sin noticias de la empresa más allá de movimientos de cartera.",
+        }
+    return {
+        "overview": f"This period only has {n} fund filing(s) (13F) and no other news.",
+        "tone_rationale": "No company news beyond portfolio moves.",
+    }
