@@ -1,4 +1,4 @@
-# Terminal UI helpers for the guided installer (ticket 26). Sourced, not executed.
+# Terminal UI helpers for the guided installer. Sourced, not executed.
 # Bash 3.2, no dependencies beyond tput/stty. Two modes, chosen once by tui_init:
 #   rich  - TTY on stdin and stdout, not NONINTERACTIVE/CI: colour, spinners, cursor control, prompts.
 #   plain - everything else: one line per event, no escape sequences, no prompts.
@@ -67,7 +67,7 @@ tui_step() { # tui_step N TOTAL TITLE
   printf '\n%s──%s%s%s%s%s%s\n\n' "$C_EVER" "$C_R$C_B" "$t" "$C_R" "$C_EVER" "$pad" "$C_R"
 }
 
-tui_banner() { # 1B: block letters, then a light sweep across them (about 1 s)
+tui_banner() { # block letters, then a light sweep across them (about 1 s)
   local L=(
     "███████╗███████╗██╗     ██╗██╗  ██╗"
     "██╔════╝██╔════╝██║     ██║╚██╗██╔╝"

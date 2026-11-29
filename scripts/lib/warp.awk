@@ -1,4 +1,4 @@
-# Build screen (ticket 26, prototype v2 #6): hyperspace starfield behind a progress card.
+# Build screen: hyperspace starfield behind a progress card.
 # Reads STATE (written atomically by scripts/install.sh) every frame:
 #   phase <text> | steps <done> <seen> | elapsed <s> | svc <name> <state> <secs> | end
 # -v W H STATE STARS COLOR TRUE

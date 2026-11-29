@@ -111,7 +111,7 @@ def run_detail(run_id: uuid.UUID) -> dict[str, Any]:
     return {**found[0], "spans": spans}
 
 
-# ----------------------------------------------------------------------------- config registry (ticket 24)
+# ----------------------------------------------------------------------------- config registry
 
 
 class DraftRequest(BaseModel):
@@ -218,7 +218,7 @@ def rollback(name: str, req: RollbackRequest) -> dict[str, Any]:
     return {"name": name, "version": req.version}
 
 
-# ----------------------------------------------------------------------------- metrics (ticket 25)
+# ----------------------------------------------------------------------------- metrics
 
 NODE_ORDER = ["router", "retrieve", "summarize", "verify_citations"]
 

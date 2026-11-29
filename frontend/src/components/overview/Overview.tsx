@@ -319,7 +319,7 @@ function Highlight({ data }: { data: OverviewData }) {
     );
   }
   const topic = t.topics[h.topic as keyof typeof t.topics] ?? h.topic;
-  // The agent's router reads English questions; the answer language follows the UI locale (ticket 20).
+  // The agent's router reads English questions; the answer language follows the UI locale.
   const question = fmt(en.overview.askQuestion, { ticker: h.ticker ?? h.company_name });
   return (
     <section className="relative flex h-full flex-col overflow-hidden rounded-[var(--radius-lg)] bg-slate p-6 text-linen shadow-[var(--shadow-soft)]">
