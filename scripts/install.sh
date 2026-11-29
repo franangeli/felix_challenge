@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Guided installer (ticket 26, docs/work/06-terminal-installer): `make install` or `./install.sh`.
+# Guided installer (docs/work/06-terminal-installer): `make install` or `./install.sh`.
 # From a fresh clone to an open dashboard: checks, questions, build, key checks, first data, verify.
 # Rich terminal UI on a TTY; plain lines (no escapes, no prompts) with NONINTERACTIVE=1, CI or no TTY.
 # Every step is idempotent: running it again resumes or updates, it never deletes data.

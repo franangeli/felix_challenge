@@ -32,6 +32,10 @@ x-airflow: &airflow
     AIRFLOW__CORE__SIMPLE_AUTH_MANAGER_USERS: admin:admin
     AIRFLOW__CORE__SIMPLE_AUTH_MANAGER_PASSWORDS_FILE: /opt/airflow/auth/passwords.json
     AIRFLOW__SCHEDULER__ENABLE_HEALTH_CHECK: "true"
+    # 3 single-task DAGs, one run each at most: 4 task slots is plenty. The default (32) keeps up to
+    # 32 idle LocalExecutor workers alive at ~40 MB each.
+    AIRFLOW__CORE__PARALLELISM: "4"
+    AIRFLOW__DAG_PROCESSOR__PARSING_PROCESSES: "1"
   volumes:
     - ./airflow/dags:/opt/airflow/dags:ro
     - airflow-logs:/opt/airflow/logs
@@ -40,7 +44,7 @@ x-airflow: &airflow
 
 services:
   postgres:
-    image: pgvector/pgvector:pg17
+    image: pgvector/pgvector:0.8.7-pg17-bookworm
     environment:
       POSTGRES_USER: ${POSTGRES_USER:-newstracker}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?run `make setup` first}
@@ -127,7 +131,7 @@ services:
 
   # ---------------------------------------------------------------- observability (profile "obs")
   loki:
-    image: grafana/loki:3.5.8
+    image: grafana/loki:3.5.9
     profiles: ["obs"]
     command: ["-config.file=/etc/loki/config.yaml"]
     volumes:

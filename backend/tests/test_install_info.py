@@ -1,4 +1,4 @@
-"""Numbers the guided installer shows (ticket 26): `newstracker plan`, `stats`, `probe`."""
+"""Numbers the guided installer shows: `newstracker plan`, `stats`, `probe`."""
 
 from datetime import UTC, datetime
 

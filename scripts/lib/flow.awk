@@ -1,4 +1,4 @@
-# First-data screen (ticket 26, prototypes v1 #7 + #8): a dot travels NewsData -> bronze -> silver -> gold
+# First-data screen: a dot travels NewsData -> bronze -> silver -> gold
 # while the funnel counters and the per-company bars (coloured by tone) ease toward the live numbers.
 # Reads STATE every frame: funnel <fetched> <unique> <linked> <news> | company <T> <n> <pos> <neu> <neg> | end
 # -v W H STATE COLOR TRUE

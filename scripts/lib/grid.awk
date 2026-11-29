@@ -1,4 +1,4 @@
-# Shared char-grid renderer for the installer animations (ticket 26). Used as `awk -f grid.awk -f <scene>.awk`.
+# Shared char-grid renderer for the installer animations. Used as `awk -f grid.awk -f <scene>.awk`.
 # Portable across BWK awk (macOS, byte strings) and gawk (UTF-8 chars): multi-byte glyphs are only ever
 # placed whole with put(); puts() is for ASCII text.
 function abs(x) { return x < 0 ? -x : x }

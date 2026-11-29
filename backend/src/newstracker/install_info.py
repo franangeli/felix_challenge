@@ -1,4 +1,4 @@
-"""Read-only numbers the guided installer shows (ticket 26).
+"""Read-only numbers the guided installer (`make install`) shows.
 
 Printed as plain `key value…` lines so the installer (bash 3.2, no jq on the host) can read them with `read`.
 Nothing here calls NewsData: the probe lives in `ingest.runner.probe_newsdata` and goes through the ledger.
