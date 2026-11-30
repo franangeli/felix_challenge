@@ -20,6 +20,13 @@ export const en = {
     close: "Close",
     askCta: "Ask the news",
   },
+  setup: {
+    title: "Demo mode",
+    demoNews: "The news shown is a synthetic demo dataset, not live news. Add your NEWSDATA_API_KEY with make setup, then make up.",
+    noNews: "No NewsData key: no news is being collected. Add your NEWSDATA_API_KEY with make setup, then make up.",
+    noLlm: "No LLM key: answers are extractive, without an AI summary. Pick an LLM provider and add its key with make setup, then make up.",
+    dismiss: "Dismiss",
+  },
   lang: {
     label: "Language",
     en: "EN",

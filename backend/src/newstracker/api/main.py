@@ -77,22 +77,30 @@ class Health(BaseModel):
     llm_provider: str
     llm_model: str
     newsdata_key_configured: bool
+    demo_data: bool  # synthetic demo articles are loaded (`make demo` / keyless install)
     version: str
 
 
 @app.get("/api/health", response_model=Health, tags=["ops"])
 def health() -> Health:
+    ok = demo = False
     try:
         with get_engine().connect() as conn:
             ok = conn.execute(text("select 1")).scalar() == 1
+            demo = bool(
+                conn.execute(
+                    text("SELECT EXISTS (SELECT 1 FROM bronze.article_raw WHERE query_group = 'demo')")
+                ).scalar()
+            )
     except Exception:
-        ok = False
+        pass
     return Health(
         status="ok" if ok else "degraded",
         database=ok,
         llm_provider=settings.llm_provider,
         llm_model=settings.resolved_llm_model,
         newsdata_key_configured=settings.newsdata_api_key is not None,
+        demo_data=demo,
         version=__version__,
     )
 

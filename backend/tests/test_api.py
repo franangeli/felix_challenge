@@ -30,7 +30,10 @@ def client(monkeypatch):
 
 @requires_db
 def test_health_and_companies(client):
-    assert client.get("/api/health").json()["database"] is True
+    health = client.get("/api/health").json()
+    assert health["database"] is True
+    assert health["demo_data"] is True  # the frontend shows the demo-mode notice from this flag
+    assert health["llm_provider"] == "none"
     companies = client.get("/api/companies").json()
     assert len(companies) == 11 and all(c["articles"] > 0 for c in companies)
 

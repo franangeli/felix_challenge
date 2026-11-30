@@ -2,7 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { AppShell } from "@/components/shell/AppShell";
 import type { ShellCompany } from "@/components/shell/nav";
 import { getDictionary } from "@/i18n/server";
-import { apiGet, type CompanySummary } from "@/lib/api";
+import { apiGet, type CompanySummary, type Health, type SetupState } from "@/lib/api";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -24,12 +24,21 @@ async function shellCompanies(): Promise<ShellCompany[]> {
   }
 }
 
+async function setupState(): Promise<SetupState | null> {
+  try {
+    const h = await apiGet<Health>("/api/health");
+    return { demoData: h.demo_data, newsKey: h.newsdata_key_configured, llmKey: h.llm_provider !== "none" };
+  } catch {
+    return null; // API down: no notice rather than a wrong one
+  }
+}
+
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
-  const [{ locale, t }, companies] = await Promise.all([getDictionary(), shellCompanies()]);
+  const [{ locale, t }, companies, setup] = await Promise.all([getDictionary(), shellCompanies(), setupState()]);
   return (
     <html lang={locale}>
       <body className="min-h-dvh bg-canvas">
-        <AppShell locale={locale} companies={companies} footer={t.app.footer}>
+        <AppShell locale={locale} companies={companies} setup={setup} footer={t.app.footer}>
           {children}
         </AppShell>
       </body>

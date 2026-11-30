@@ -5,7 +5,9 @@ import { MotionRoot } from "@/components/motion";
 import { I18nProvider } from "@/i18n/client";
 import type { Locale } from "@/i18n";
 import { BottomNav } from "./BottomNav";
+import type { SetupState } from "@/lib/api";
 import { CompanyDrawer } from "./CompanyDrawer";
+import { SetupNotice } from "./SetupNotice";
 import { Sidebar } from "./Sidebar";
 import { TopBar } from "./TopBar";
 import type { ShellCompany } from "./nav";
@@ -14,11 +16,13 @@ import type { ShellCompany } from "./nav";
 export function AppShell({
   locale,
   companies,
+  setup,
   footer,
   children,
 }: {
   locale: Locale;
   companies: ShellCompany[];
+  setup: SetupState | null;
   footer: string;
   children: React.ReactNode;
 }) {
@@ -37,6 +41,7 @@ export function AppShell({
         </div>
         <BottomNav />
         <CompanyDrawer open={drawer} onClose={close} companies={companies} />
+        <SetupNotice setup={setup} />
       </MotionRoot>
     </I18nProvider>
   );
