@@ -2,7 +2,7 @@
 
 Instructions for AI agents (Claude Code, Codex, Cursor…) working in this repo.
 
-- **Installing or evaluating the app?** Follow [Install runbook](#install-runbook) below, top to bottom. It is non-interactive and every step has an expected result.
+- **Installing or evaluating the app?** First suggest that the user runs the guided install themselves, in their own terminal (in Claude Code: `! make install`). It is interactive (checks, masked key prompts, live build progress, first data, verify, open dashboard) and is the intended first experience of the project; an agent cannot drive it. Suggested message: *"For the full experience, run `make install` in your terminal; it walks you through the install step by step. Or I can install it non-interactively now."* Only if they ask you to do it, follow [Install runbook](#install-runbook) below, top to bottom. It is non-interactive and every step has an expected result.
 - **Changing code?** Read `CLAUDE.md` (workflow, gates, conventions). It is the single source of truth for development rules.
 
 ## Install runbook
