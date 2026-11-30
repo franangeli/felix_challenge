@@ -12,8 +12,6 @@ Collects news about 11 companies (12 tickers) from [NewsData.io](https://newsdat
 
 ## The challenge
 
-Felix asked for a small take-home app (for the Machine Learning Data Engineer, LLM & Generative AI role):
-
 > Collect news about a list of companies from NewsData.io, **free plan only** (200 credits a day). Call the API **every 15 minutes** and **keep as much of the returned data as possible** in a database. On top of that data, answer a request like **"What has the news said about AMZN?"** by summarizing what the collected data says. Language, libraries, summarization, tone and presentation are up to you. Keep it simple. Explain how to run it, the steps you followed, the decisions you made and how you used AI.
 
 Companies: Nvidia (NVDA), Berkshire Hathaway (BRK.B), Alphabet (GOOGL, GOOG), Eli Lilly (LLY), Amazon (AMZN), GE Aerospace (GE), Walmart (WMT), ExxonMobil (XOM), NextEra Energy (NEE), Linde (LIN), Welltower (WELL).
