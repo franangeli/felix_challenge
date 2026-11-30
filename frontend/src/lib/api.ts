@@ -101,6 +101,23 @@ export interface Status {
 }
 
 /** Server-side fetch straight to the API container (runtime env, not baked at build). */
+export interface Health {
+  status: string;
+  database: boolean;
+  llm_provider: string;
+  llm_model: string;
+  newsdata_key_configured: boolean;
+  demo_data: boolean;
+  version: string;
+}
+
+/** What the setup notice needs to know: are we on demo data, is there a news key, an LLM key. */
+export interface SetupState {
+  demoData: boolean;
+  newsKey: boolean;
+  llmKey: boolean;
+}
+
 export async function apiGet<T>(path: string): Promise<T> {
   const base = process.env.API_URL ?? "http://localhost:8000";
   const res = await fetch(`${base}${path}`, { cache: "no-store" });

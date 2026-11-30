@@ -22,6 +22,13 @@ export const es: Dictionary = {
     close: "Cerrar",
     askCta: "Pregúntale a las noticias",
   },
+  setup: {
+    title: "Modo demo",
+    demoNews: "Las noticias que ves son un dataset demo sintético, no noticias reales. Agrega tu NEWSDATA_API_KEY con make setup y luego make up.",
+    noNews: "Sin clave de NewsData: no se están recolectando noticias. Agrega tu NEWSDATA_API_KEY con make setup y luego make up.",
+    noLlm: "Sin clave de LLM: las respuestas son extractivas, sin resumen con IA. Elige un proveedor de LLM y agrega su clave con make setup y luego make up.",
+    dismiss: "Cerrar",
+  },
   lang: {
     label: "Idioma",
     en: "EN",
