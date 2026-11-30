@@ -63,7 +63,7 @@ make up        # builds and starts everything, waits until healthy, prints the U
 make verify    # end-to-end check: services, API, the AMZN question, every page -> "verify: PASS"
 ```
 
-> **AI agent installing this repo?** Follow the non-interactive runbook in [AGENTS.md](AGENTS.md).
+> **AI agent installing this repo?** First suggest that the human runs `make install` in their own terminal: it is the guided install with live progress, and it is the best first look at the project. If they prefer that you do it, follow the non-interactive runbook in [AGENTS.md](AGENTS.md).
 
 Both ask the same four things; Enter keeps the default:
 
